@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>帳務管理系統</title>
+  <link rel="icon" type="image/png" href="https://dinhertw.github.io/money/icon.png">
+
+  <!-- Material Design Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+  <!-- Vuetify 3 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/vuetify@3.7.4/dist/vuetify.min.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+    .main-container {
+      max-width: 880px !important;
+    }
+    .hero-gradient-light {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important;
+    }
+    .hero-gradient-dark {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+    }
+    .row-modified {
+      background-color: rgba(234, 179, 8, 0.12) !important;
+    }
+    .row-deleted {
+      background-color: rgba(239, 68, 68, 0.14) !important;
+      opacity: 0.65;
+    }
+    .row-deleted input {
+      text-decoration: line-through;
+    }
+    .v-expansion-panel-text__wrapper {
+      padding: 0 !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <v-app :theme="resolvedTheme">
+      <!-- 阻塞式全螢幕載入遮罩 -->
+      <v-overlay v-model="loadingOverlay" persistent class="align-center justify-center" scrim="rgba(15, 23, 42, 0.75)" z-index="9999">
+        <v-card width="380" max-width="90vw" rounded="xl" class="pa-6 text-center" elevation="12">
+          <v-avatar color="primary" size="64" rounded="xl" class="mb-4 elevation-4">
+            <v-icon icon="mdi-calculator-variant" size="34"></v-icon>
+          </v-avatar>
+          <div class="text-h6 font-weight-bold mb-1">{{ appTitle }}</div>
+          <div class="text-body-2 text-medium-emphasis mb-4">{{ loaderStatus }}</div>
+          <v-progress-linear v-model="loaderProgress" color="primary" height="8" rounded striped></v-progress-linear>
+          <div class="d-flex justify-space-between text-caption text-medium-emphasis mt-2">
+            <span>Cloudflare D1 同步中</span>
+            <span class="font-weight-bold text-primary">{{ loaderProgress }}%</span>
+          </div>
+        </v-card>
+      </v-overlay>
+
+      <!-- 頂部應用列 -->
+      <v-app-bar flat border="b" density="comfortable">
+        <v-container class="main-container d-flex align-center py-0">
+          <v-icon icon="mdi-calculator-variant" color="primary" class="me-2" size="26"></v-icon>
+          <v-toolbar-title class="font-weight-bold text-primary text-subtitle-1 text-sm-h6">
+            {{ appTitle }}
+          </v-toolbar-title>
+
+          <v-spacer></v-spacer>
+
+          <div class="d-flex align-center ga-2">
+            <!-- 公告管理按鈕 -->
+            <v-btn v-if="isLoggedIn && canEditUI" color="warning" variant="tonal" size="small" rounded="pill" prepend-icon="mdi-bullhorn-outline" @click="openAnnDialog">
+              公告管理
+            </v-btn>
+
+            <!-- 批次儲存變更按鈕 -->
+            <v-btn v-if="isLoggedIn && canEditUI" color="success" variant="elevated" size="small" rounded="pill" prepend-icon="mdi-content-save-outline" @click="batchSyncChanges">
+              儲存變更
+              <v-badge v-if="pendingCount > 0" :content="pendingCount" color="error" inline class="ms-1"></v-badge>
+            </v-btn>
+
+            <!-- 管理員登入/登出按鈕 (僅 ?edit=1 顯示) -->
+            <v-btn v-if="canEditUI" :color="isLoggedIn ? 'error' : 'primary'" :variant="isLoggedIn ? 'outlined' : 'tonal'" size="small" rounded="pill" :prepend-icon="isLoggedIn ? 'mdi-logout' : 'mdi-lock-outline'" @click="handleAuthAction">
+              {{ isLoggedIn ? '登出管理員' : '管理員登入' }}
+            </v-btn>
+          </div>
+        </v-container>
+      </v-app-bar>
+
+      <!-- 主內容區 -->
+      <v-main>
+        <v-container class="main-container py-5">
+          <!-- 公告展示區 -->
+          <div v-if="visibleAnnouncements.length > 0" class="d-flex flex-column ga-2 mb-4">
+            <v-alert
+              v-for="(ann, idx) in visibleAnnouncements"
+              :key="idx"
+              :type="ann.type || 'info'"
+              variant="tonal"
+              density="comfortable"
+              rounded="lg"
+              closable
+            >
+              {{ ann.content }}
+            </v-alert>
+          </div>
+
+          <!-- 區塊 1：目前待還總金額卡片 -->
+          <v-card rounded="xl" border class="mb-5 pa-2" :class="resolvedTheme === 'dark' ? 'hero-gradient-dark' : 'hero-gradient-light'" elevation="0">
+            <v-card-text>
+              <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
+                <div class="d-flex align-center ga-2 text-medium-emphasis font-weight-medium">
+                  <v-icon icon="mdi-wallet-outline" color="primary"></v-icon>
+                  <span>目前待還總金額</span>
+                </div>
+                <div class="d-flex align-center ga-2">
+                  <v-btn color="primary" variant="outlined" size="small" rounded="pill" prepend-icon="mdi-chart-bar" @click="openStatsDialog">
+                    統計圖表
+                  </v-btn>
+                  <v-btn color="error" variant="outlined" size="small" rounded="pill" prepend-icon="mdi-share-variant-outline" @click="openReminderDialog">
+                    催帳圖卡
+                  </v-btn>
+                </div>
+              </div>
+              <div class="text-h4 text-sm-h3 font-weight-bold" :class="resolvedTheme === 'dark' ? 'text-white' : 'text-blue-darken-4'">
+                NT$ {{ totalOwed.toLocaleString() }}
+              </div>
+            </v-card-text>
+          </v-card>
+
+          <!-- 區塊 2：新增紀錄卡片 (僅 ?edit=1 顯示) -->
+          <v-card v-if="canEditUI" rounded="xl" border class="mb-5" elevation="0">
+            <v-card-title class="d-flex align-center ga-2 pt-4 px-5 font-weight-bold">
+              <v-icon icon="mdi-file-document-edit-outline" color="primary"></v-icon>
+              <span>新增紀錄</span>
+            </v-card-title>
+            <v-card-text class="px-5 pb-5 pt-2">
+              <v-form @submit.prevent="submitNewRecord">
+                <v-row dense>
+                  <v-col cols="12" sm="6">
+                    <v-text-field
+                      v-model="newForm.date"
+                      label="日期"
+                      type="date"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                      required
+                    ></v-text-field>
+                  </v-col>
+
+                  <v-col cols="12" sm="6">
+                    <v-select
+                      v-model="newForm.type"
+                      :items="['借錢', '還錢']"
+                      label="類型"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                    >
+                      <template v-slot:selection="{ item }">
+                        <v-chip :color="item.value === '借錢' ? 'error' : 'success'" size="small" label class="font-weight-bold">
+                          <v-icon start :icon="item.value === '借錢' ? 'mdi-arrow-top-right' : 'mdi-arrow-bottom-left'"></v-icon>
+                          {{ item.value }}
+                        </v-chip>
+                      </template>
+                      <template v-slot:item="{ props, item }">
+                        <v-list-item v-bind="props">
+                          <template v-slot:prepend>
+                            <v-icon :color="item.value === '借錢' ? 'error' : 'success'" :icon="item.value === '借錢' ? 'mdi-arrow-top-right' : 'mdi-arrow-bottom-left'"></v-icon>
+                          </template>
+                        </v-list-item>
+                      </template>
+                    </v-select>
+                  </v-col>
+
+                  <v-col cols="12" sm="6">
+                    <v-text-field
+                      v-model.number="newForm.amount"
+                      label="金額 (NT$)"
+                      type="number"
+                      min="1"
+                      placeholder="例如：100"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                      required
+                    ></v-text-field>
+                  </v-col>
+
+                  <v-col cols="12" sm="6">
+                    <v-combobox
+                      v-model="newForm.note"
+                      :items="presetNotes"
+                      label="備註說明"
+                      placeholder="可選擇預設項目或直接輸入"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                      clearable
+                    ></v-combobox>
+                  </v-col>
+
+                  <v-col cols="12" class="pt-1">
+                    <v-btn
+                      type="submit"
+                      color="primary"
+                      block
+                      size="large"
+                      rounded="lg"
+                      prepend-icon="mdi-send"
+                      :loading="submitting"
+                    >
+                      送出紀錄
+                    </v-btn>
+                  </v-col>
+                </v-row>
+              </v-form>
+            </v-card-text>
+          </v-card>
+
+          <!-- 區塊 3：歷史紀錄 (按月折疊) -->
+          <v-card rounded="xl" border elevation="0">
+            <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2 pt-4 px-5">
+              <div class="d-flex align-center ga-2 font-weight-bold">
+                <v-icon icon="mdi-history" color="primary"></v-icon>
+                <span>歷史紀錄</span>
+                <v-chip size="small" variant="tonal" class="ms-1">{{ historyData.length }} 筆</v-chip>
+              </div>
+
+              <v-btn
+                variant="tonal"
+                size="small"
+                rounded="pill"
+                :prepend-icon="monthSortOrder === 'desc' ? 'mdi-sort-calendar-descending' : 'mdi-sort-calendar-ascending'"
+                @click="monthSortOrder = monthSortOrder === 'desc' ? 'asc' : 'desc'"
+              >
+                {{ monthSortOrder === 'desc' ? '最新月在前' : '最舊月在前' }}
+              </v-btn>
+            </v-card-title>
+
+            <v-card-text class="px-4 pb-5 pt-2">
+              <div v-if="groupedMonths.length === 0" class="text-center text-medium-emphasis py-10">
+                尚無歷史紀錄
+              </div>
+
+              <v-expansion-panels v-else v-model="openedPanels" multiple variant="accordion">
+                <v-expansion-panel
+                  v-for="group in groupedMonths"
+                  :key="group.monthKey"
+                  :value="group.monthKey"
+                  rounded="lg"
+                  class="mb-2 border"
+                  elevation="0"
+                >
+                  <v-expansion-panel-title class="py-3">
+                    <div class="d-flex align-center justify-space-between w-100 pe-3">
+                      <div class="d-flex align-center ga-2 font-weight-bold">
+                        <v-icon icon="mdi-calendar-month" color="primary" size="20"></v-icon>
+                        <span>{{ group.displayTitle }}</span>
+                      </div>
+                      <div class="d-flex align-center ga-3">
+                        <v-chip size="x-small" variant="tonal">{{ group.items.length }} 筆</v-chip>
+                        <span
+                          class="text-body-2 font-weight-bold"
+                          :class="group.subtotal > 0 ? 'text-error' : (group.subtotal < 0 ? 'text-success' : 'text-medium-emphasis')"
+                        >
+                          {{ group.subtotal > 0 ? `+NT$ ${group.subtotal.toLocaleString()}` : (group.subtotal < 0 ? `-NT$ ${Math.abs(group.subtotal).toLocaleString()}` : 'NT$ 0') }}
+                        </span>
+                      </div>
+                    </div>
+                  </v-expansion-panel-title>
+
+                  <v-expansion-panel-text>
+                    <v-table density="comfortable" hover class="text-no-wrap">
+                      <thead>
+                        <tr>
+                          <th class="cursor-pointer" @click="toggleTableSort('date')">
+                            日期 <v-icon :icon="getSortIcon('date')" size="16"></v-icon>
+                          </th>
+                          <th class="cursor-pointer" @click="toggleTableSort('type')">
+                            類型 <v-icon :icon="getSortIcon('type')" size="16"></v-icon>
+                          </th>
+                          <th class="cursor-pointer" @click="toggleTableSort('amount')">
+                            金額 <v-icon :icon="getSortIcon('amount')" size="16"></v-icon>
+                          </th>
+                          <th class="cursor-pointer" @click="toggleTableSort('note')">
+                            備註 <v-icon :icon="getSortIcon('note')" size="16"></v-icon>
+                          </th>
+                          <th v-if="isLoggedIn && canEditUI" class="text-center">操作</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr
+                          v-for="item in group.items"
+                          :key="item.uuid"
+                          :class="getRowStateClass(item.uuid)"
+                        >
+                          <!-- 編輯模式 -->
+                          <template v-if="isLoggedIn && canEditUI">
+                            <td style="min-width: 145px;">
+                              <v-text-field
+                                v-model="item.date"
+                                type="date"
+                                density="compact"
+                                variant="outlined"
+                                hide-details
+                                :disabled="isRowDeleted(item.uuid)"
+                                @update:model-value="markItemEdited(item)"
+                              ></v-text-field>
+                            </td>
+                            <td style="min-width: 115px;">
+                              <v-select
+                                v-model="item.type"
+                                :items="['借錢', '還錢']"
+                                density="compact"
+                                variant="outlined"
+                                hide-details
+                                :disabled="isRowDeleted(item.uuid)"
+                                @update:model-value="markItemEdited(item)"
+                              ></v-select>
+                            </td>
+                            <td style="min-width: 120px;">
+                              <v-text-field
+                                v-model.number="item.amount"
+                                type="number"
+                                min="0"
+                                density="compact"
+                                variant="outlined"
+                                hide-details
+                                :disabled="isRowDeleted(item.uuid)"
+                                @update:model-value="markItemEdited(item)"
+                              ></v-text-field>
+                            </td>
+                            <td style="min-width: 160px;">
+                              <v-text-field
+                                v-model="item.note"
+                                density="compact"
+                                variant="outlined"
+                                hide-details
+                                placeholder="無"
+                                :disabled="isRowDeleted(item.uuid)"
+                                @update:model-value="markItemEdited(item)"
+                              ></v-text-field>
+                            </td>
+                            <td class="text-center">
+                              <v-btn
+                                :icon="isRowDeleted(item.uuid) ? 'mdi-restore' : 'mdi-delete-outline'"
+                                :color="isRowDeleted(item.uuid) ? 'secondary' : 'error'"
+                                variant="text"
+                                size="small"
+                                :title="isRowDeleted(item.uuid) ? '復原刪除' : '標記刪除'"
+                                @click="toggleRowDelete(item)"
+                              ></v-btn>
+                            </td>
+                          </template>
+
+                          <!-- 唯讀檢視模式 -->
+                          <template v-else>
+                            <td class="font-weight-medium">{{ item.date }}</td>
+                            <td>
+                              <v-chip :color="item.type === '還錢' ? 'success' : 'error'" size="x-small" label class="font-weight-bold">
+                                {{ item.type }}
+                              </v-chip>
+                            </td>
+                            <td class="font-weight-bold" :class="item.type === '還錢' ? 'text-success' : 'text-error'">
+                              NT$ {{ Number(item.amount).toLocaleString() }}
+                            </td>
+                            <td>
+                              <span v-if="item.note">{{ item.note }}</span>
+                              <span v-else class="text-disabled text-caption">無</span>
+                            </td>
+                          </template>
+                        </tr>
+                      </tbody>
+                    </v-table>
+                  </v-expansion-panel-text>
+                </v-expansion-panel>
+              </v-expansion-panels>
+            </v-card-text>
+          </v-card>
+        </v-container>
+      </v-main>
+
+      <!-- 頁尾與主題切換 -->
+      <v-footer class="flex-column py-5 bg-transparent text-center">
+        <v-menu>
+          <template v-slot:activator="{ props }">
+            <v-btn v-bind="props" variant="tonal" size="small" rounded="pill" class="mb-3" :prepend-icon="themeIcon">
+              {{ themeLabel }}
+            </v-btn>
+          </template>
+          <v-list density="compact" rounded="lg">
+            <v-list-item prepend-icon="mdi-white-balance-sunny" title="淺色模式" @click="setThemeMode('light')"></v-list-item>
+            <v-list-item prepend-icon="mdi-weather-night" title="深色模式" @click="setThemeMode('dark')"></v-list-item>
+            <v-divider></v-divider>
+            <v-list-item prepend-icon="mdi-monitor" title="隨系統切換" @click="setThemeMode('auto')"></v-list-item>
+          </v-list>
+        </v-menu>
+        <div class="text-caption text-medium-emphasis">
+          Copyright © 2026 帳務管理系統 (Cloudflare D1 + Vuetify 3) by Dinher
+        </div>
+      </v-footer>
+
+      <!-- 對話框 1：管理員密碼驗證 -->
+      <v-dialog v-model="authDialog" max-width="400">
+        <v-card rounded="xl" class="pa-2">
+          <v-card-title class="font-weight-bold">管理員身份驗證</v-card-title>
+          <v-card-text>
+            <v-text-field
+              v-model="pwdInput"
+              label="請輸入管理員密碼"
+              type="password"
+              variant="outlined"
+              autofocus
+              @keyup.enter="confirmLogin"
+            ></v-text-field>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="authDialog = false">取消</v-btn>
+            <v-btn color="primary" variant="elevated" :loading="verifyingPwd" @click="confirmLogin">確定</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- 對話框 2：公告管理 -->
+      <v-dialog v-model="annDialog" max-width="760">
+        <v-card rounded="xl" class="pa-2">
+          <v-card-title class="d-flex align-center justify-space-between font-weight-bold">
+            <div class="d-flex align-center ga-2">
+              <v-icon icon="mdi-bullhorn-outline" color="warning"></v-icon>
+              <span>公告事項管理</span>
+            </div>
+            <v-btn color="primary" size="small" rounded="pill" prepend-icon="mdi-plus" @click="addDraftAnn">新增公告</v-btn>
+          </v-card-title>
+          <v-card-text style="max-height: 440px; overflow-y: auto;">
+            <div v-if="draftAnnouncements.length === 0" class="text-center text-medium-emphasis py-6">
+              目前無公告事項
+            </div>
+            <div
+              v-for="(ann, idx) in draftAnnouncements"
+              :key="idx"
+              class="d-flex align-center ga-2 mb-3 pa-2 rounded-lg border"
+              :style="{ opacity: ann.hidden ? 0.55 : 1 }"
+            >
+              <v-text-field
+                v-model="ann.content"
+                placeholder="輸入公告內容..."
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="flex-grow-1"
+              ></v-text-field>
+              <v-select
+                v-model="ann.type"
+                :items="annTypeOptions"
+                item-title="title"
+                item-value="value"
+                density="compact"
+                variant="outlined"
+                hide-details
+                style="max-width: 120px;"
+              ></v-select>
+              <v-btn :icon="ann.hidden ? 'mdi-eye-off' : 'mdi-eye'" variant="text" size="small" @click="ann.hidden = !ann.hidden"></v-btn>
+              <v-btn icon="mdi-arrow-up" variant="text" size="small" :disabled="idx === 0" @click="moveDraftAnn(idx, -1)"></v-btn>
+              <v-btn icon="mdi-arrow-down" variant="text" size="small" :disabled="idx === draftAnnouncements.length - 1" @click="moveDraftAnn(idx, 1)"></v-btn>
+              <v-btn icon="mdi-delete-outline" color="error" variant="text" size="small" @click="draftAnnouncements.splice(idx, 1)"></v-btn>
+            </div>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="annDialog = false">取消</v-btn>
+            <v-btn color="primary" variant="elevated" :loading="savingAnn" @click="saveAnnouncements">儲存公告變更</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- 對話框 3：詳細帳務統計圖表 -->
+      <v-dialog v-model="statsDialog" max-width="780" @after-enter="initCharts">
+        <v-card rounded="xl" class="pa-2">
+          <v-card-title class="d-flex align-center ga-2 font-weight-bold">
+            <v-icon icon="mdi-chart-bar" color="primary"></v-icon>
+            <span>詳細帳務統計圖表</span>
+          </v-card-title>
+          <v-card-text>
+            <v-row dense class="text-center mb-3">
+              <v-col cols="4">
+                <v-sheet color="surface-variant" rounded="lg" class="pa-2">
+                  <div class="text-caption">累計借款</div>
+                  <div class="text-subtitle-1 font-weight-bold text-error">NT$ {{ totalLend.toLocaleString() }}</div>
+                </v-sheet>
+              </v-col>
+              <v-col cols="4">
+                <v-sheet color="surface-variant" rounded="lg" class="pa-2">
+                  <div class="text-caption">累計還款</div>
+                  <div class="text-subtitle-1 font-weight-bold text-success">NT$ {{ totalRepay.toLocaleString() }}</div>
+                </v-sheet>
+              </v-col>
+              <v-col cols="4">
+                <v-sheet color="surface-variant" rounded="lg" class="pa-2">
+                  <div class="text-caption">待還餘額</div>
+                  <div class="text-subtitle-1 font-weight-bold text-primary">NT$ {{ totalOwed.toLocaleString() }}</div>
+                </v-sheet>
+              </v-col>
+            </v-row>
+
+            <v-tabs v-model="statsTab" color="primary" grow class="mb-3" @update:model-value="renderActiveChart">
+              <v-tab value="bar" prepend-icon="mdi-chart-bar">借還統計報表</v-tab>
+              <v-tab value="ratio" prepend-icon="mdi-chart-donut">總額比例</v-tab>
+              <v-tab value="trend" prepend-icon="mdi-chart-line">待還走勢報表</v-tab>
+            </v-tabs>
+
+            <div v-if="statsTab !== 'ratio'" class="d-flex justify-space-between align-center mb-2">
+              <span class="text-caption text-medium-emphasis">統計頻率：</span>
+              <v-btn-toggle v-model="chartFreq" mandatory density="compact" color="primary" @update:model-value="renderActiveChart">
+                <v-btn value="day" size="small">天</v-btn>
+                <v-btn value="week" size="small">週</v-btn>
+                <v-btn value="month" size="small">月</v-btn>
+                <v-btn value="year" size="small">年</v-btn>
+              </v-btn-toggle>
+            </div>
+
+            <div style="position: relative; height: 280px; width: 100%;">
+              <canvas id="vuetifyStatCanvas"></canvas>
+            </div>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn color="primary" variant="tonal" @click="statsDialog = false">關閉</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- 對話框 4：催帳圖卡分享 -->
+      <v-dialog v-model="reminderDialog" max-width="520">
+        <v-card rounded="xl" class="pa-2">
+          <v-card-title class="d-flex align-center ga-2 font-weight-bold">
+            <v-icon icon="mdi-share-variant-outline" color="error"></v-icon>
+            <span>催帳圖卡與分享</span>
+          </v-card-title>
+          <v-card-text class="text-center">
+            <v-img v-if="reminderImageUrl" :src="reminderImageUrl" rounded="lg" class="mb-4 border mx-auto" max-height="420"></v-img>
+            <v-btn color="primary" block size="large" rounded="lg" prepend-icon="mdi-content-copy" @click="copyShareUrl">
+              複製專屬帳務網頁連結
+            </v-btn>
+            <div class="text-caption text-medium-emphasis mt-2">
+              亦可直接長按或右鍵圖卡另存圖片傳送給對方
+            </div>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="reminderDialog = false">關閉</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- 全域通知 Snackbar -->
+      <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="2500" rounded="pill">
+        {{ snackbar.text }}
+      </v-snackbar>
+    </v-app>
+  </div>
+
+  <!-- Vue 3 & Vuetify 3 JS -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.7.4/dist/vuetify.min.js"></script>
+
+  <script>
+    const { createApp, ref, computed, onMounted, nextTick } = Vue;
+    const { createVuetify } = Vuetify;
+
+    const vuetify = createVuetify({
+      theme: {
+        defaultTheme: 'light',
+        themes: {
+          light: {
+            colors: {
+              primary: '#2563eb',
+              background: '#f8fafc',
+              surface: '#ffffff'
+            }
+          },
+          dark: {
+            colors: {
+              primary: '#3b82f6',
+              background: '#121212',
+              surface: '#1e1e1e'
+            }
+          }
+        }
+      }
+    });
+
+    createApp({
+      setup() {
+        const SYSTEM_LOGO_URL = "https://dinhertw.github.io/money/icon.png";
+        const urlParams = new URLSearchParams(window.location.search);
+        const currentSheetName = urlParams.get('load') || urlParams.get('sheet') || 'default';
+        const canEditUI = urlParams.get('edit') === '1';
+
+        // 狀態變數
+        const appTitle = ref('帳務管理系統');
+        const loadingOverlay = ref(true);
+        const loaderProgress = ref(10);
+        const loaderStatus = ref('正在初始化連線...');
+
+        const historyData = ref([]);
+        const announcements = ref([]);
+        const presetNotes = ref([]);
+        const totalOwed = ref(0);
+
+        // 主題控制
+        const themeMode = ref(localStorage.getItem('user-theme') || 'auto');
+        const systemDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches);
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+          systemDark.value = e.matches;
+        });
+
+        const resolvedTheme = computed(() => {
+          if (themeMode.value === 'auto') return systemDark.value ? 'dark' : 'light';
+          return themeMode.value;
+        });
+
+        const themeLabel = computed(() => ({
+          light: '淺色模式',
+          dark: '深色模式',
+          auto: '隨系統切換'
+        }[themeMode.value] || '隨系統切換'));
+
+        const themeIcon = computed(() => ({
+          light: 'mdi-white-balance-sunny',
+          dark: 'mdi-weather-night',
+          auto: 'mdi-monitor'
+        }[themeMode.value] || 'mdi-monitor'));
+
+        const setThemeMode = (mode) => {
+          themeMode.value = mode;
+          localStorage.setItem('user-theme', mode);
+        };
+
+        // 通知提示
+        const snackbar = ref({ show: false, text: '', color: 'success' });
+        const notify = (text, color = 'success') => {
+          snackbar.value = { show: true, text, color };
+        };
+
+        // 權限與批次變更
+        const adminPassword = ref(localStorage.getItem('admin_pwd') || null);
+        const isLoggedIn = computed(() => Boolean(adminPassword.value));
+        const authDialog = ref(false);
+        const pwdInput = ref('');
+        const verifyingPwd = ref(false);
+        const pendingChanges = ref(new Map());
+        const pendingCount = computed(() => pendingChanges.value.size);
+
+        // 新增紀錄表單
+        const getTodayStr = () => {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+
+        const newForm = ref({
+          date: getTodayStr(),
+          type: '借錢',
+          amount: null,
+          note: ''
+        });
+        const submitting = ref(false);
+
+        // 排序與月份分組
+        const monthSortOrder = ref('desc');
+        const tableSortKey = ref('date');
+        const tableSortOrder = ref('desc');
+        const openedPanels = ref([]);
+
+        const toggleTableSort = (key) => {
+          if (tableSortKey.value === key) {
+            tableSortOrder.value = tableSortOrder.value === 'asc' ? 'desc' : 'asc';
+          } else {
+            tableSortKey.value = key;
+            tableSortOrder.value = key === 'amount' ? 'desc' : 'asc';
+          }
+        };
+
+        const getSortIcon = (key) => {
+          if (tableSortKey.value !== key) return 'mdi-unfold-more-horizontal';
+          return tableSortOrder.value === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down';
+        };
+
+        const groupedMonths = computed(() => {
+          const groups = {};
+          historyData.value.forEach(item => {
+            const monthKey = (item.date && item.date.length >= 7) ? item.date.substring(0, 7) : '其他';
+            if (!groups[monthKey]) groups[monthKey] = [];
+            groups[monthKey].push(item);
+          });
+
+          const sortedKeys = Object.keys(groups).sort((a, b) => {
+            if (a === '其他') return 1;
+            if (b === '其他') return -1;
+            return monthSortOrder.value === 'desc' ? b.localeCompare(a) : a.localeCompare(b);
+          });
+
+          return sortedKeys.map(monthKey => {
+            const items = [...groups[monthKey]].sort((a, b) => {
+              let vA = a[tableSortKey.value];
+              let vB = b[tableSortKey.value];
+              if (tableSortKey.value === 'amount') {
+                vA = Number(vA) || 0;
+                vB = Number(vB) || 0;
+              } else {
+                vA = String(vA || '');
+                vB = String(vB || '');
+              }
+              if (vA < vB) return tableSortOrder.value === 'asc' ? -1 : 1;
+              if (vA > vB) return tableSortOrder.value === 'asc' ? 1 : -1;
+              return 0;
+            });
+
+            let subtotal = 0;
+            items.forEach(i => {
+              const amt = Number(i.amount) || 0;
+              subtotal += i.type === '還錢' ? -amt : amt;
+            });
+
+            let displayTitle = monthKey;
+            if (monthKey !== '其他') {
+              const [y, m] = monthKey.split('-');
+              displayTitle = `${y} 年 ${m} 月`;
+            }
+
+            return { monthKey, displayTitle, items, subtotal };
+          });
+        });
+
+        const visibleAnnouncements = computed(() => announcements.value.filter(a => !a.hidden));
+
+        // 讀取 D1 資料
+        const loadData = async (isInitial = false) => {
+          if (isInitial) {
+            loadingOverlay.value = true;
+            loaderProgress.value = 30;
+            loaderStatus.value = '正在從 Cloudflare D1 讀取資料...';
+          }
+
+          try {
+            const res = await fetch(`/api/data?load=${encodeURIComponent(currentSheetName)}`);
+            const data = await res.json();
+
+            if (data.status !== 'success') {
+              throw new Error(data.message || '讀取失敗');
+            }
+
+            loaderProgress.value = 85;
+            appTitle.value = data.title || '帳務管理系統';
+            document.title = appTitle.value;
+            historyData.value = data.history || [];
+            announcements.value = data.announcements || [];
+            presetNotes.value = data.presetNotes || [];
+            totalOwed.value = data.totalOwed || 0;
+
+            if (isInitial && groupedMonths.value.length > 0) {
+              openedPanels.value = [groupedMonths.value[0].monthKey];
+            }
+
+            loaderProgress.value = 100;
+            loaderStatus.value = '完成！';
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            if (isInitial) {
+              setTimeout(() => { loadingOverlay.value = false; }, 250);
+            }
+          }
+        };
+
+        // 管理員驗證與登出
+        const handleAuthAction = () => {
+          if (isLoggedIn.value) {
+            adminPassword.value = null;
+            localStorage.removeItem('admin_pwd');
+            pendingChanges.value.clear();
+            notify('已登出管理員', 'info');
+          } else {
+            pwdInput.value = '';
+            authDialog.value = true;
+          }
+        };
+
+        const confirmLogin = async () => {
+          if (!pwdInput.value) return;
+          verifyingPwd.value = true;
+          try {
+            const res = await fetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'verifyPassword',
+                sheet: currentSheetName,
+                password: pwdInput.value
+              })
+            });
+            const data = await res.json();
+            if (data.status !== 'success') throw new Error(data.message || '密碼錯誤');
+
+            adminPassword.value = pwdInput.value;
+            localStorage.setItem('admin_pwd', pwdInput.value);
+            authDialog.value = false;
+            notify('驗證成功，已進入管理編輯模式');
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            verifyingPwd.value = false;
+          }
+        };
+
+        // 新增紀錄
+        const submitNewRecord = async () => {
+          if (!newForm.value.date || !newForm.value.amount || newForm.value.amount <= 0) {
+            notify('請填寫完整日期與正確金額', 'warning');
+            return;
+          }
+          submitting.value = true;
+          try {
+            const uuid = crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).substring(2, 10);
+            const res = await fetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'add',
+                sheet: currentSheetName,
+                uuid,
+                date: newForm.value.date,
+                type: newForm.value.type,
+                amount: Number(newForm.value.amount),
+                note: newForm.value.note || ''
+              })
+            });
+            const data = await res.json();
+            if (data.status !== 'success') throw new Error(data.message || '新增失敗');
+
+            newForm.value.amount = null;
+            newForm.value.note = '';
+            notify('已新增紀錄！');
+            await loadData(false);
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            submitting.value = false;
+          }
+        };
+
+        // 行內編輯與批次同步
+        const markItemEdited = (item) => {
+          const cur = pendingChanges.value.get(item.uuid);
+          if (cur && cur.action === 'delete') return;
+          pendingChanges.value.set(item.uuid, {
+            action: 'edit',
+            record: { date: item.date, type: item.type, amount: item.amount, note: item.note }
+          });
+        };
+
+        const toggleRowDelete = (item) => {
+          const cur = pendingChanges.value.get(item.uuid);
+          if (cur && cur.action === 'delete') {
+            pendingChanges.value.delete(item.uuid);
+          } else {
+            pendingChanges.value.set(item.uuid, { action: 'delete' });
+          }
+        };
+
+        const isRowDeleted = (uuid) => {
+          const cur = pendingChanges.value.get(uuid);
+          return cur && cur.action === 'delete';
+        };
+
+        const getRowStateClass = (uuid) => {
+          const cur = pendingChanges.value.get(uuid);
+          if (!cur) return '';
+          return cur.action === 'delete' ? 'row-deleted' : 'row-modified';
+        };
+
+        const batchSyncChanges = async () => {
+          if (pendingChanges.value.size === 0) {
+            notify('目前沒有需要儲存的變更', 'info');
+            return;
+          }
+
+          loadingOverlay.value = true;
+          loaderProgress.value = 40;
+          loaderStatus.value = `正在透過 D1 交易寫入 ${pendingChanges.value.size} 筆變更...`;
+
+          try {
+            const changes = Array.from(pendingChanges.value.entries()).map(([uuid, val]) => ({
+              uuid,
+              action: val.action,
+              record: val.record
+            }));
+
+            const res = await fetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'batchSync',
+                sheet: currentSheetName,
+                password: adminPassword.value,
+                changes
+              })
+            });
+            const data = await res.json();
+            if (data.status !== 'success') throw new Error(data.message || '同步失敗');
+
+            loaderProgress.value = 100;
+            pendingChanges.value.clear();
+            await loadData(false);
+            notify('所有變更已同步儲存！');
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            setTimeout(() => { loadingOverlay.value = false; }, 250);
+          }
+        };
+
+        // 公告管理
+        const annDialog = ref(false);
+        const draftAnnouncements = ref([]);
+        const savingAnn = ref(false);
+        const annTypeOptions = [
+          { title: '提示 (藍)', value: 'info' },
+          { title: '警告 (黃)', value: 'warning' },
+          { title: '緊急 (紅)', value: 'error' },
+          { title: '成功 (綠)', value: 'success' }
+        ];
+
+        const openAnnDialog = () => {
+          draftAnnouncements.value = JSON.parse(JSON.stringify(announcements.value));
+          annDialog.value = true;
+        };
+
+        const addDraftAnn = () => {
+          draftAnnouncements.value.push({ content: '', type: 'info', hidden: false });
+        };
+
+        const moveDraftAnn = (idx, dir) => {
+          const target = idx + dir;
+          if (target < 0 || target >= draftAnnouncements.value.length) return;
+          const temp = draftAnnouncements.value[idx];
+          draftAnnouncements.value[idx] = draftAnnouncements.value[target];
+          draftAnnouncements.value[target] = temp;
+        };
+
+        const saveAnnouncements = async () => {
+          savingAnn.value = true;
+          try {
+            const cleaned = draftAnnouncements.value.filter(a => a.content && a.content.trim() !== '');
+            const res = await fetch('/api/action', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'updateAnnouncements',
+                sheet: currentSheetName,
+                password: adminPassword.value,
+                announcements: cleaned
+              })
+            });
+            const data = await res.json();
+            if (data.status !== 'success') throw new Error(data.message || '更新失敗');
+
+            announcements.value = cleaned;
+            annDialog.value = false;
+            notify('公告已更新！');
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            savingAnn.value = false;
+          }
+        };
+
+        // 統計圖表 (Chart.js)
+        const statsDialog = ref(false);
+        const statsTab = ref('bar');
+        const chartFreq = ref('month');
+        let chartInstance = null;
+
+        const totalLend = computed(() => historyData.value.reduce((acc, i) => acc + (i.type !== '還錢' ? Number(i.amount) || 0 : 0), 0));
+        const totalRepay = computed(() => historyData.value.reduce((acc, i) => acc + (i.type === '還錢' ? Number(i.amount) || 0 : 0), 0));
+
+        const getGroupKey = (dateStr, mode) => {
+          if (!dateStr || dateStr.length < 10) return '其他';
+          if (mode === 'day') return dateStr;
+          if (mode === 'month') return dateStr.substring(0, 7);
+          if (mode === 'year') return dateStr.substring(0, 4);
+          const d = new Date(dateStr);
+          const firstDay = new Date(d.getFullYear(), 0, 1);
+          const pastDays = Math.floor((d - firstDay) / 86400000);
+          const weekNum = Math.ceil((pastDays + firstDay.getDay() + 1) / 7);
+          return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+        };
+
+        const openStatsDialog = () => {
+          if (historyData.value.length === 0) {
+            notify('尚無帳務資料可分析', 'info');
+            return;
+          }
+          statsDialog.value = true;
+        };
+
+        const initCharts = () => {
+          renderActiveChart();
+        };
+
+        const renderActiveChart = async () => {
+          await nextTick();
+          const canvas = document.getElementById('vuetifyStatCanvas');
+          if (!canvas) return;
+          if (chartInstance) chartInstance.destroy();
+
+          const isDark = resolvedTheme.value === 'dark';
+          const textColor = isDark ? '#cbd5e1' : '#334155';
+          const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)';
+          const sorted = [...historyData.value].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+          if (statsTab.value === 'ratio') {
+            chartInstance = new Chart(canvas.getContext('2d'), {
+              type: 'doughnut',
+              data: {
+                labels: ['累計還款', '剩餘待還'],
+                datasets: [{
+                  data: [totalRepay.value, Math.max(0, totalLend.value - totalRepay.value)],
+                  backgroundColor: [isDark ? '#34d399' : '#16a34a', isDark ? '#f87171' : '#dc2626'],
+                  borderWidth: 2,
+                  borderColor: isDark ? '#1e1e1e' : '#ffffff'
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { color: textColor } } }
+              }
+            });
+            return;
+          }
+
+          const groupMap = {};
+          sorted.forEach(item => {
+            const k = getGroupKey(item.date, chartFreq.value);
+            const amt = Number(item.amount) || 0;
+            if (!groupMap[k]) groupMap[k] = { lend: 0, repay: 0, net: 0 };
+            if (item.type === '還錢') {
+              groupMap[k].repay += amt;
+              groupMap[k].net -= amt;
+            } else {
+              groupMap[k].lend += amt;
+              groupMap[k].net += amt;
+            }
+          });
+
+          const labels = Object.keys(groupMap);
+
+          if (statsTab.value === 'bar') {
+            chartInstance = new Chart(canvas.getContext('2d'), {
+              type: 'bar',
+              data: {
+                labels,
+                datasets: [
+                  { label: '借錢金額', data: labels.map(l => groupMap[l].lend), backgroundColor: 'rgba(239, 68, 68, 0.85)', borderRadius: 6 },
+                  { label: '還錢金額', data: labels.map(l => groupMap[l].repay), backgroundColor: 'rgba(34, 197, 94, 0.85)', borderRadius: 6 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: textColor } } },
+                scales: {
+                  x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                  y: { ticks: { color: textColor }, grid: { color: gridColor }, beginAtZero: true }
+                }
+              }
+            });
+          } else {
+            let running = 0;
+            const trendData = labels.map(l => (running += groupMap[l].net));
+            chartInstance = new Chart(canvas.getContext('2d'), {
+              type: 'line',
+              data: {
+                labels,
+                datasets: [{
+                  label: '待還餘額走勢',
+                  data: trendData,
+                  borderColor: '#3b82f6',
+                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                  fill: true,
+                  tension: 0.3
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: textColor } } },
+                scales: {
+                  x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                  y: { ticks: { color: textColor }, grid: { color: gridColor } }
+                }
+              }
+            });
+          }
+        };
+
+        // 催帳圖卡生成 (1080x1080 Canvas)
+        const reminderDialog = ref(false);
+        const reminderImageUrl = ref('');
+
+        const getShareFullUrl = () => `${window.location.origin}${window.location.pathname}?load=${encodeURIComponent(currentSheetName)}`;
+
+        const openReminderDialog = async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1080;
+          canvas.height = 1080;
+          const ctx = canvas.getContext('2d');
+
+          const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+          bgGrad.addColorStop(0, '#090d16');
+          bgGrad.addColorStop(0.5, '#111827');
+          bgGrad.addColorStop(1, '#1e1b4b');
+          ctx.fillStyle = bgGrad;
+          ctx.fillRect(0, 0, 1080, 1080);
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+          ctx.beginPath();
+          ctx.roundRect(60, 60, 960, 960, 48);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 38px system-ui, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(appTitle.value, 110, 152);
+
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.beginPath();
+          ctx.roundRect(720, 110, 240, 60, 30);
+          ctx.fill();
+          ctx.fillStyle = '#f87171';
+          ctx.font = 'bold 26px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('帳務催繳通知', 840, 149);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '600 36px system-ui, sans-serif';
+          ctx.fillText('目前待還總金額', 540, 320);
+
+          const textGrad = ctx.createLinearGradient(0, 350, 0, 480);
+          textGrad.addColorStop(0, '#fca5a5');
+          textGrad.addColorStop(1, '#ef4444');
+          ctx.fillStyle = textGrad;
+          ctx.font = 'bold 104px system-ui, sans-serif';
+          ctx.fillText(`NT$ ${totalOwed.value.toLocaleString()}`, 540, 455);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '500 32px system-ui, sans-serif';
+          ctx.fillText(`結算日期：${getTodayStr()}`, 540, 545);
+
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.7)';
+          ctx.beginPath();
+          ctx.roundRect(120, 630, 840, 160, 24);
+          ctx.fill();
+
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '600 26px system-ui, sans-serif';
+          ctx.fillText('查看帳務明細：', 540, 685);
+
+          ctx.fillStyle = '#f1f5f9';
+          ctx.font = '500 26px system-ui, sans-serif';
+          ctx.fillText(getShareFullUrl(), 540, 740, 800);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '500 30px system-ui, sans-serif';
+          ctx.fillText('請撥空核對帳務並盡快結清，感謝您的配合！', 540, 865, 900);
+
+          reminderImageUrl.value = canvas.toDataURL('image/png');
+          reminderDialog.value = true;
+        };
+
+        const copyShareUrl = async () => {
+          try {
+            await navigator.clipboard.writeText(getShareFullUrl());
+            notify('已複製專屬帳務網頁連結！');
+          } catch {
+            notify('複製失敗，請手動複製網址', 'error');
+          }
+        };
+
+        onMounted(() => {
+          loadData(true);
+        });
+
+        return {
+          appTitle, loadingOverlay, loaderProgress, loaderStatus, canEditUI,
+          resolvedTheme, themeLabel, themeIcon, setThemeMode,
+          historyData, visibleAnnouncements, presetNotes, totalOwed,
+          isLoggedIn, authDialog, pwdInput, verifyingPwd, handleAuthAction, confirmLogin,
+          newForm, submitting, submitNewRecord,
+          monthSortOrder, groupedMonths, openedPanels, toggleTableSort, getSortIcon,
+          pendingCount, markItemEdited, toggleRowDelete, isRowDeleted, getRowStateClass, batchSyncChanges,
+          annDialog, draftAnnouncements, annTypeOptions, savingAnn, openAnnDialog, addDraftAnn, moveDraftAnn, saveAnnouncements,
+          statsDialog, statsTab, chartFreq, totalLend, totalRepay, openStatsDialog, initCharts, renderActiveChart,
+          reminderDialog, reminderImageUrl, openReminderDialog, copyShareUrl,
+          snackbar
+        };
+      }
+    }).use(vuetify).mount('#app');
+  </script>
+</body>
+</html>
