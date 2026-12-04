@@ -4,5 +4,5 @@ compatibility_date = "2026-01-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "moneyb"
+database_name = "money"
 database_id = "9bd7372d-db08-4812-a8dc-3e71c99efaca"
