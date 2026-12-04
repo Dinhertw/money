@@ -3,81 +3,1264 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>帳務管理系統</title>
   <link rel="icon" type="image/png" href="https://dinhertw.github.io/money/icon.png">
-  <title>帳務管理系統</title> <!-- 預設標題 -->
-  
+
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
   <style>
-    /* 預設先給予深色背景（或根據你的預設喜好），防止載入前閃白 */
-    :root {
-      --app-bg: #121212; /* 預設給暗色，或可依需求改為 #f8fafc */
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      70% { box-shadow: 0 0 0 16px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2s infinite;
     }
 
-    body, html {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden; /* 避免出現雙重捲軸 */
-      background-color: var(--app-bg); /* 套用動態背景色 */
-      transition: background-color 0.3s ease;
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
     }
-    
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background-color: transparent;
+    .animate-shimmer {
+      background: linear-gradient(90deg, #2563eb, #38bdf8, #2563eb);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite linear;
+    }
+
+    /* 深色模式原生日期選擇器圖示反轉 */
+    html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.65); }
+
+    i[data-lucide] {
+      display: inline-block;
+      vertical-align: -0.15em;
     }
   </style>
-
-  <script>
-    // 【防止閃白關鍵】：在網頁一載入（甚至在 HTML 渲染前）就先檢查主題偏好
-    (function() {
-      // 1. 嘗試從 localStorage 讀取 GAS 儲存的主題（通常 GAS 裡會用類似這類 key 儲存，如果你的 key 不同可以調整）
-      // 這裡假設可能存放在 localStorage 或預設跟隨系統
-      let isDark = false;
-      
-      // 檢查系統是不是暗色模式
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        isDark = true;
-      }
-
-      // 如果有存過自訂主題（假設你 GAS 內叫 theme 或 ledger_theme）
-      const savedTheme = localStorage.getItem('theme') || localStorage.getItem('ledger_theme');
-      if (savedTheme === 'dark') isDark = true;
-      if (savedTheme === 'light') isDark = false;
-
-      // 即時設定根目錄的背景變數
-      if (isDark) {
-        document.documentElement.style.setProperty('--app-bg', '#121212');
-      } else {
-        document.documentElement.style.setProperty('--app-bg', '#f8fafc');
-      }
-    })();
-  </script>
 </head>
-<body>
-  <iframe id="gasFrame" allowfullscreen></iframe>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#121212] dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 pt-4 pb-8 antialiased">
+
+  <!-- 阻塞式全螢幕毛玻璃載入遮罩 -->
+  <div id="blockingOverlay" class="fixed inset-0 z-[99999] bg-slate-50/90 dark:bg-[#121212]/90 backdrop-blur-md flex flex-col justify-center items-center transition-all duration-300 select-none">
+    <div class="w-[90%] max-w-[400px] p-8 rounded-3xl bg-white dark:bg-[#1e1e1e] border border-slate-200 dark:border-zinc-800 shadow-2xl text-center">
+      <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-500 flex items-center justify-center text-white shadow-lg shadow-blue-500/30 animate-pulse-ring">
+        <i data-lucide="calculator" class="w-8 h-8"></i>
+      </div>
+      <h5 class="text-lg font-bold mb-1" id="loaderTitle">帳務管理系統</h5>
+      <p class="text-slate-500 dark:text-zinc-400 text-sm mb-0" id="loaderStatus">正在連線至 Cloudflare D1...</p>
+      
+      <div class="w-full h-2.5 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden mt-5 mb-2 border border-slate-200 dark:border-zinc-700">
+        <div class="h-full w-0 rounded-full transition-all duration-300 ease-out animate-shimmer" id="loaderProgressBar"></div>
+      </div>
+      
+      <div class="flex justify-between items-center px-1 text-xs">
+        <span class="text-slate-400 dark:text-zinc-500">請稍候</span>
+        <span class="font-bold text-blue-600 dark:text-blue-400" id="loaderPercent">0%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="w-full max-w-[840px] mx-auto px-4 flex-grow">
+    
+    <!-- 頂部導覽列 -->
+    <header class="flex justify-between items-center mb-4 flex-wrap gap-2">
+      <div class="font-bold text-xl text-blue-600 dark:text-blue-400 flex items-center gap-2">
+        <i data-lucide="calculator" class="w-6 h-6"></i>
+        <span id="appTitle">帳務管理系統</span>
+      </div>
+      
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- 管理員公告設定按鈕 -->
+        <button id="announcementMgmtBtn" onclick="openAnnouncementSwal()" class="hidden items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-full border border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition">
+          <i data-lucide="megaphone" class="w-4 h-4"></i>
+          <span>公告管理</span>
+        </button>
+
+        <!-- 批次儲存變更按鈕 -->
+        <button id="saveChangesBtn" onclick="batchSyncChanges()" class="hidden items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span>儲存變更</span>
+          <span id="pendingChangesBadge" class="hidden ml-1 px-1.5 py-0.2 text-xs font-bold bg-white text-emerald-700 rounded-full">0</span>
+        </button>
+
+        <!-- 管理員登入/登出按鈕 (?edit=1 顯示) -->
+        <button id="authBtn" onclick="handleAuthAction()" class="hidden items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-full border border-blue-600/40 text-blue-600 dark:text-blue-400 hover:bg-blue-600/10 transition">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+          <span>管理員登入</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 公告展示區 -->
+    <div id="announcementContainer" class="flex flex-col gap-2 mb-4"></div>
+
+    <!-- 主體直條佈局 -->
+    <main class="flex flex-col gap-5">
+      
+      <!-- 區塊 1：目前待還總金額 Hero 卡片 -->
+      <section class="rounded-2xl p-6 bg-gradient-to-br from-blue-50 to-indigo-100/70 dark:from-[#1f242d] dark:to-[#161a22] border border-blue-200/80 dark:border-zinc-800 shadow-sm">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+          <div class="flex items-center gap-2 text-slate-600 dark:text-zinc-300 font-medium">
+            <i data-lucide="wallet" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+            <span>目前待還總金額</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="showStatisticsModal()" title="查看動態帳務統計圖表" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-white/80 dark:bg-zinc-800/90 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-zinc-700 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-600 dark:hover:text-white shadow-sm transition">
+              <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+              <span>統計圖表</span>
+            </button>
+            <button onclick="showDebtReminderCardModal()" title="點擊檢視催帳連結與圖卡" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full bg-white/80 dark:bg-zinc-800/90 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-zinc-700 hover:bg-rose-600 hover:text-white dark:hover:bg-rose-600 dark:hover:text-white shadow-sm transition">
+              <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+              <span>催帳圖卡</span>
+            </button>
+          </div>
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-blue-950 dark:text-white" id="totalOwed">NT$ --</h2>
+      </section>
+
+      <!-- 區塊 2：新增紀錄卡片 (?edit=1 顯示) -->
+      <section id="addRecordCard" class="hidden rounded-2xl bg-white dark:bg-[#1e1e1e] border border-slate-200 dark:border-zinc-800 shadow-sm p-6">
+        <h5 class="text-lg font-bold mb-4 flex items-center gap-2">
+          <i data-lucide="file-pen-line" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+          <span>新增紀錄</span>
+        </h5>
+        
+        <form id="ledgerForm" class="grid grid-cols-12 gap-4">
+          <!-- 日期 -->
+          <div class="col-span-6">
+            <label for="date" class="block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1.5">日期</label>
+            <input type="date" id="date" required class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-zinc-800/90 border border-slate-200 dark:border-zinc-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25 transition">
+          </div>
+
+          <!-- 類型自訂下拉 -->
+          <div class="col-span-6 relative" id="typeDropdownWrapper">
+            <label class="block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1.5">類型</label>
+            <input type="hidden" id="type" value="借錢">
+            <button type="button" id="typeDropdownBtn" onclick="toggleTypeMenu()" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-zinc-800/90 border border-slate-200 dark:border-zinc-700 flex items-center justify-between focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25 transition">
+              <span id="typeDropdownLabel" class="flex items-center gap-1.5 font-medium">
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-500"></i> 借錢
+              </span>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+            </button>
+            <ul id="typeDropdownMenu" class="hidden absolute left-0 right-0 mt-1.5 py-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xl z-40">
+              <li>
+                <button type="button" onclick="selectType('借錢')" class="w-full px-3.5 py-2 text-sm text-left flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-zinc-700/70 transition">
+                  <i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-500"></i> 借錢
+                </button>
+              </li>
+              <li>
+                <button type="button" onclick="selectType('還錢')" class="w-full px-3.5 py-2 text-sm text-left flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-zinc-700/70 transition">
+                  <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-500"></i> 還錢
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <!-- 金額 -->
+          <div class="col-span-12 md:col-span-6">
+            <label for="amount" class="block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1.5">金額 (NT$)</label>
+            <input type="number" id="amount" min="1" required placeholder="例如：100" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-zinc-800/90 border border-slate-200 dark:border-zinc-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25 transition">
+          </div>
+
+          <!-- 備註說明 (Kendo 風格即時搜尋下拉) -->
+          <div class="col-span-12 md:col-span-6">
+            <label for="note" class="block text-xs font-medium text-slate-500 dark:text-zinc-400 mb-1.5">備註說明</label>
+            <div class="relative" id="noteDropdownContainer">
+              <input type="text" id="note" placeholder="例如：午餐、飲料、轉帳" autocomplete="off" oninput="filterCustomDropdown(this.value)" onfocus="showCustomDropdown()" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-zinc-800/90 border border-slate-200 dark:border-zinc-700 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25 transition">
+              <ul id="customNoteDropdownList" class="hidden absolute left-0 right-0 mt-1.5 max-h-48 overflow-y-auto py-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xl z-40"></ul>
+            </div>
+          </div>
+
+          <!-- 送出按鈕 -->
+          <div class="col-span-12 pt-1">
+            <button type="submit" id="submitBtn" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm shadow-blue-600/20 transition disabled:opacity-60">
+              <i data-lucide="send" class="w-4 h-4"></i> 送出紀錄
+            </button>
+            <div id="submitAlert" class="hidden mt-2.5 py-2 px-3 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-center text-sm font-medium">
+              <i data-lucide="check-circle" class="w-4 h-4 mr-1"></i> 已成功寫入資料庫！
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- 區塊 3：歷史紀錄 -->
+      <section class="rounded-2xl bg-white dark:bg-[#1e1e1e] border border-slate-200 dark:border-zinc-800 shadow-sm p-6">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+          <div class="flex items-center gap-2.5">
+            <h5 class="text-lg font-bold flex items-center gap-2">
+              <i data-lucide="history" class="w-5 h-5 text-blue-600 dark:text-blue-400"></i>
+              <span>歷史紀錄</span>
+            </h5>
+            <span id="recordCount" class="px-2.5 py-0.5 text-xs font-medium rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400">0 筆</span>
+          </div>
+
+          <button id="sortBtn" onclick="toggleSortOrder()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 hover:border-blue-500 transition">
+            <i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
+            <span>最新月在前</span>
+          </button>
+        </div>
+
+        <div id="monthlyHistoryAccordion" class="flex flex-col gap-3">
+          <div class="text-center text-slate-400 py-10 text-sm">準備中...</div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 頁尾與主題切換 -->
+  <footer class="mt-auto pt-10 pb-4 text-center text-xs">
+    <div class="max-w-[840px] mx-auto px-4">
+      <div class="relative inline-block mb-3" id="themeDropdownWrapper">
+        <button type="button" onclick="toggleThemeMenu()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 shadow-sm hover:border-blue-500 transition">
+          <span id="themeDropdownLabel">主題設定</span>
+          <i data-lucide="chevron-up" class="w-3.5 h-3.5 opacity-60"></i>
+        </button>
+        <ul id="themeDropdownMenu" class="hidden absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-36 py-1 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-xl z-40 text-left">
+          <li>
+            <button type="button" onclick="changeTheme('light')" class="w-full px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-zinc-700/70 flex items-center gap-2">
+              <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i> 淺色模式
+            </button>
+          </li>
+          <li>
+            <button type="button" onclick="changeTheme('dark')" class="w-full px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-zinc-700/70 flex items-center gap-2">
+              <i data-lucide="moon" class="w-3.5 h-3.5 text-blue-400"></i> 深色模式
+            </button>
+          </li>
+          <li class="my-1 border-t border-slate-200 dark:border-zinc-700"></li>
+          <li>
+            <button type="button" onclick="changeTheme('auto')" class="w-full px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-zinc-700/70 flex items-center gap-2">
+              <i data-lucide="monitor" class="w-3.5 h-3.5"></i> 隨系統切換
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div class="text-slate-400 dark:text-zinc-500">Copyright © 2026 帳務管理系統 v7.0 (Cloudflare D1) by Dinher</div>
+    </div>
+  </footer>
 
   <script>
-    // 1. 取得當前網址的參數
-    const queryString = window.location.search;
-    const gasBaseUrl = "https://script.google.com/macros/s/AKfycbxP0BpEun_t9OWNh0J0SrybPkkkb83a4QiKdEN6UHjwLziHjdwcQhGYAu0e67DCDdJt5w/exec";
+    const SYSTEM_LOGO_URL = "https://dinhertw.github.io/money/icon.png";
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentSheetName = urlParams.get('load') || urlParams.get('sheet') || "default";
+    const canEditUI = urlParams.get('edit') === '1';
 
-    // 2. 如果有帶參數，額外發請求去抓取即時標題
-    if (queryString) {
-      fetch(gasBaseUrl + queryString + "&get_title")
-        .then(response => response.json())
-        .then(data => {
-          if (data && data.title) {
-            document.title = data.title; // 動態將分頁標題改成試算表 A1 的標題
-          }
-        })
-        .catch(err => console.log("取得標題失敗", err));
+    let globalHistoryData = [];
+    let globalAnnouncements = [];
+    let globalPresetNotes = [];
+    let currentTotalOwed = 0;
+    let currentSortOrder = 'desc';
+    let tableSortKey = 'date';
+    let tableSortOrder = 'desc';
+
+    let adminPassword = localStorage.getItem('admin_pwd') || null;
+    let isLoggedIn = !!adminPassword;
+    let pendingChanges = new Map();
+
+    // ==========================================
+    // API 通訊封裝 (對應獨立的 .ts 端點)
+    // ==========================================
+    async function apiGetData(sheetName) {
+      const res = await fetch(`/api/data?sheet=${encodeURIComponent(sheetName)}`);
+      if (!res.ok) throw new Error(`伺服器錯誤 (${res.status})`);
+      return await res.json();
     }
 
-    // 3. 設定 iframe 載入帶有完整參數的網頁
-    document.getElementById('gasFrame').src = gasBaseUrl + queryString;
+    async function apiPost(endpoint, payload) {
+      const res = await fetch(`/api/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`請求失敗 (${res.status})`);
+      return await res.json();
+    }
+
+    // ==========================================
+    // 載入遮罩控制
+    // ==========================================
+    function setLoaderProgress(percent, statusText = '') {
+      const bar = document.getElementById('loaderProgressBar');
+      const text = document.getElementById('loaderPercent');
+      const status = document.getElementById('loaderStatus');
+      if (bar) bar.style.width = `${percent}%`;
+      if (text) text.innerText = `${percent}%`;
+      if (status && statusText) status.innerText = statusText;
+    }
+
+    function hideBlockingOverlay() {
+      const overlay = document.getElementById('blockingOverlay');
+      if (overlay) {
+        overlay.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => overlay.classList.add('hidden'), 300);
+      }
+    }
+
+    function showBlockingOverlay(statusText = '載入中...') {
+      const overlay = document.getElementById('blockingOverlay');
+      if (overlay) {
+        overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        setLoaderProgress(15, statusText);
+      }
+    }
+
+    // ==========================================
+    // 主題系統 (Tailwind Dark Mode Class)
+    // ==========================================
+    const systemThemeMedia = window.matchMedia('(prefers-color-scheme: dark)');
+    systemThemeMedia.addEventListener('change', () => {
+      if ((localStorage.getItem('user-theme') || 'auto') === 'auto') applyTheme('auto');
+    });
+
+    function changeTheme(mode) {
+      localStorage.setItem('user-theme', mode);
+      applyTheme(mode);
+      document.getElementById('themeDropdownMenu').classList.add('hidden');
+    }
+
+    function applyTheme(mode) {
+      const isDark = mode === 'auto' ? systemThemeMedia.matches : mode === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+
+      const labelMap = {
+        light: '<i data-lucide="sun" class="w-3.5 h-3.5 text-amber-500"></i> 淺色模式',
+        dark: '<i data-lucide="moon" class="w-3.5 h-3.5 text-blue-400"></i> 深色模式',
+        auto: '<i data-lucide="monitor" class="w-3.5 h-3.5"></i> 隨系統切換'
+      };
+      const labelEl = document.getElementById('themeDropdownLabel');
+      if (labelEl) labelEl.innerHTML = labelMap[mode] || labelMap.auto;
+      refreshIcons();
+    }
+
+    applyTheme(localStorage.getItem('user-theme') || 'auto');
+
+    function getSwalStyle() {
+      const isDark = document.documentElement.classList.contains('dark');
+      return {
+        background: isDark ? '#1e1e1e' : '#ffffff',
+        color: isDark ? '#f1f5f9' : '#0f172a'
+      };
+    }
+
+    function refreshIcons() {
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function getLocalDateString() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    // ==========================================
+    // 下拉選單互動控制
+    // ==========================================
+    function toggleTypeMenu() {
+      document.getElementById('typeDropdownMenu').classList.toggle('hidden');
+    }
+
+    function toggleThemeMenu() {
+      document.getElementById('themeDropdownMenu').classList.toggle('hidden');
+    }
+
+    function selectType(typeVal) {
+      document.getElementById('type').value = typeVal;
+      const labelEl = document.getElementById('typeDropdownLabel');
+      labelEl.innerHTML = typeVal === '借錢'
+        ? `<i data-lucide="arrow-up-right" class="w-4 h-4 text-rose-500"></i> 借錢`
+        : `<i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-500"></i> 還錢`;
+      document.getElementById('typeDropdownMenu').classList.add('hidden');
+      refreshIcons();
+    }
+
+    function renderCustomNoteDropdown(notesArray) {
+      const list = document.getElementById('customNoteDropdownList');
+      if (!list) return;
+      if (!notesArray || notesArray.length === 0) {
+        list.classList.add('hidden');
+        return;
+      }
+      list.innerHTML = notesArray.map(note => `
+        <li>
+          <button type="button" onclick="selectCustomNote('${note.replace(/'/g, "\\'")}')" class="w-full px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-zinc-700/70 transition">
+            ${note}
+          </button>
+        </li>
+      `).join('');
+    }
+
+    function selectCustomNote(val) {
+      document.getElementById('note').value = val;
+      document.getElementById('customNoteDropdownList').classList.add('hidden');
+    }
+
+    function showCustomDropdown() {
+      const list = document.getElementById('customNoteDropdownList');
+      if (list && list.children.length > 0) list.classList.remove('hidden');
+    }
+
+    function filterCustomDropdown(keyword) {
+      if (!keyword || keyword.trim() === "") {
+        renderCustomNoteDropdown(globalPresetNotes);
+      } else {
+        const filtered = globalPresetNotes.filter(n => n.toLowerCase().includes(keyword.toLowerCase()));
+        renderCustomNoteDropdown(filtered);
+      }
+      showCustomDropdown();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('noteDropdownContainer')?.contains(e.target)) {
+        document.getElementById('customNoteDropdownList')?.classList.add('hidden');
+      }
+      if (!document.getElementById('typeDropdownWrapper')?.contains(e.target)) {
+        document.getElementById('typeDropdownMenu')?.classList.add('hidden');
+      }
+      if (!document.getElementById('themeDropdownWrapper')?.contains(e.target)) {
+        document.getElementById('themeDropdownMenu')?.classList.add('hidden');
+      }
+    });
+
+    // ==========================================
+    // 資料載入與 UI 更新
+    // ==========================================
+    async function loadData(isInitial = false) {
+      if (isInitial) showBlockingOverlay('正在從 D1 資料庫讀取帳務...');
+
+      try {
+        setLoaderProgress(45, '同步資料中...');
+        const res = await apiGetData(currentSheetName);
+
+        if (res.status === 'error') {
+          hideBlockingOverlay();
+          Swal.fire({ icon: 'info', title: '提示', text: res.message, ...getSwalStyle() });
+          return;
+        }
+
+        setLoaderProgress(85, '渲染介面中...');
+        if (res.title) {
+          document.getElementById('appTitle').innerText = res.title;
+          document.getElementById('loaderTitle').innerText = res.title;
+          document.title = res.title;
+        }
+
+        globalHistoryData = res.history || [];
+        globalAnnouncements = res.announcements || [];
+        globalPresetNotes = res.presetNotes || [];
+        currentTotalOwed = res.totalOwed || 0;
+
+        document.getElementById('totalOwed').innerText = `NT$ ${currentTotalOwed.toLocaleString()}`;
+        document.getElementById('recordCount').innerText = `${globalHistoryData.length} 筆`;
+
+        renderAnnouncements();
+        renderHistoryList();
+        renderCustomNoteDropdown(globalPresetNotes);
+
+        setLoaderProgress(100, '完成！');
+        if (isInitial) setTimeout(hideBlockingOverlay, 250);
+      } catch (err) {
+        hideBlockingOverlay();
+        Swal.fire({ icon: 'error', title: '載入失敗', text: err.message, ...getSwalStyle() });
+      }
+    }
+
+    // ==========================================
+    // 管理員權限與介面切換
+    // ==========================================
+    function updateAuthUI() {
+      const addCard = document.getElementById('addRecordCard');
+      const authBtn = document.getElementById('authBtn');
+      const saveBtn = document.getElementById('saveChangesBtn');
+      const annBtn = document.getElementById('announcementMgmtBtn');
+
+      if (canEditUI) {
+        addCard.classList.remove('hidden');
+        authBtn.classList.remove('hidden');
+        authBtn.classList.add('inline-flex');
+      }
+
+      if (isLoggedIn && canEditUI) {
+        authBtn.className = "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-full border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition";
+        authBtn.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i> <span>登出管理員</span>`;
+        saveBtn.classList.remove('hidden');
+        saveBtn.classList.add('inline-flex');
+        annBtn.classList.remove('hidden');
+        annBtn.classList.add('inline-flex');
+      } else if (canEditUI) {
+        authBtn.className = "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-full border border-blue-600/40 text-blue-600 dark:text-blue-400 hover:bg-blue-600/10 transition";
+        authBtn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i> <span>管理員登入</span>`;
+        saveBtn.classList.add('hidden');
+        saveBtn.classList.remove('inline-flex');
+        annBtn.classList.add('hidden');
+        annBtn.classList.remove('inline-flex');
+      }
+
+      updatePendingBadge();
+      refreshIcons();
+      renderHistoryList();
+    }
+
+    function updatePendingBadge() {
+      const badge = document.getElementById('pendingChangesBadge');
+      if (!badge) return;
+      if (pendingChanges.size > 0 && isLoggedIn) {
+        badge.innerText = pendingChanges.size;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    async function handleAuthAction() {
+      if (!canEditUI) return;
+
+      if (isLoggedIn) {
+        adminPassword = null;
+        isLoggedIn = false;
+        localStorage.removeItem('admin_pwd');
+        pendingChanges.clear();
+        updateAuthUI();
+        Swal.fire({ icon: 'info', title: '已登出管理員', timer: 1100, showConfirmButton: false, ...getSwalStyle() });
+        return;
+      }
+
+      const { value: pwd } = await Swal.fire({
+        title: '管理員身份驗證',
+        input: 'password',
+        inputLabel: '請輸入管理員密碼',
+        inputPlaceholder: '請輸入密碼',
+        showCancelButton: true,
+        confirmButtonText: '確定',
+        cancelButtonText: '取消',
+        confirmButtonColor: '#2563eb',
+        ...getSwalStyle(),
+        inputValidator: (v) => !v && '請輸入密碼！'
+      });
+
+      if (!pwd) return;
+
+      Swal.fire({ title: '驗證密碼中...', allowOutsideClick: false, didOpen: () => Swal.showLoading(), ...getSwalStyle() });
+
+      try {
+        const res = await apiPost('verify', { sheet: currentSheetName, password: pwd });
+        if (res.status !== 'success') throw new Error(res.message || '密碼錯誤');
+
+        adminPassword = pwd;
+        isLoggedIn = true;
+        localStorage.setItem('admin_pwd', pwd);
+        updateAuthUI();
+        Swal.fire({ icon: 'success', title: '驗證成功', text: '已進入管理編輯模式', timer: 1100, showConfirmButton: false, ...getSwalStyle() });
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: '驗證失敗', text: err.message, ...getSwalStyle() });
+      }
+    }
+
+    // ==========================================
+    // 歷史紀錄手風琴與表格渲染
+    // ==========================================
+    function toggleSortOrder() {
+      currentSortOrder = currentSortOrder === 'desc' ? 'asc' : 'desc';
+      document.getElementById('sortBtn').innerHTML = currentSortOrder === 'desc'
+        ? `<i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i> <span>最新月在前</span>`
+        : `<i data-lucide="arrow-up-narrow-wide" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i> <span>最舊月在前</span>`;
+      refreshIcons();
+      renderHistoryList();
+    }
+
+    function handleTableSort(key) {
+      if (tableSortKey === key) {
+        tableSortOrder = tableSortOrder === 'asc' ? 'desc' : 'asc';
+      } else {
+        tableSortKey = key;
+        tableSortOrder = key === 'amount' ? 'desc' : 'asc';
+      }
+      renderHistoryList();
+    }
+
+    function getSortIconHtml(key) {
+      if (tableSortKey !== key) return `<i data-lucide="arrow-up-down" class="w-3.5 h-3.5 opacity-30 ml-1"></i>`;
+      return tableSortOrder === 'asc'
+        ? `<i data-lucide="arrow-up" class="w-3.5 h-3.5 text-blue-500 ml-1"></i>`
+        : `<i data-lucide="arrow-down" class="w-3.5 h-3.5 text-blue-500 ml-1"></i>`;
+    }
+
+    function toggleAccordionPanel(index) {
+      const panel = document.getElementById(`monthPanel_${index}`);
+      const icon = document.getElementById(`monthChevron_${index}`);
+      if (panel) panel.classList.toggle('hidden');
+      if (icon) icon.classList.toggle('rotate-180');
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('monthlyHistoryAccordion');
+      if (!globalHistoryData || globalHistoryData.length === 0) {
+        container.innerHTML = `<div class="text-center text-slate-400 py-10 text-sm">尚無歷史紀錄</div>`;
+        return;
+      }
+
+      const groups = {};
+      globalHistoryData.forEach(item => {
+        const monthKey = (item.date && item.date.length >= 7) ? item.date.substring(0, 7) : '其他';
+        if (!groups[monthKey]) groups[monthKey] = [];
+        groups[monthKey].push({ ...item });
+      });
+
+      const sortedMonths = Object.keys(groups).sort((a, b) => {
+        if (a === '其他') return 1;
+        if (b === '其他') return -1;
+        return currentSortOrder === 'desc' ? b.localeCompare(a) : a.localeCompare(b);
+      });
+
+      container.innerHTML = sortedMonths.map((monthKey, idx) => {
+        const items = groups[monthKey].sort((a, b) => {
+          let valA = tableSortKey === 'amount' ? (Number(a.amount) || 0) : String(a[tableSortKey] || '');
+          let valB = tableSortKey === 'amount' ? (Number(b.amount) || 0) : String(b[tableSortKey] || '');
+          if (valA < valB) return tableSortOrder === 'asc' ? -1 : 1;
+          if (valA > valB) return tableSortOrder === 'asc' ? 1 : -1;
+          return 0;
+        });
+
+        let subtotal = 0;
+        items.forEach(i => subtotal += (i.type === '還錢' ? -Number(i.amount) : Number(i.amount)));
+
+        const displayTitle = monthKey !== '其他' ? `${monthKey.split('-')[0]} 年 ${monthKey.split('-')[1]} 月` : '其他';
+        const subtotalHtml = subtotal > 0
+          ? `<span class="text-xs font-bold text-rose-600 dark:text-rose-400">+NT$ ${subtotal.toLocaleString()}</span>`
+          : subtotal < 0
+            ? `<span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">-NT$ ${Math.abs(subtotal).toLocaleString()}</span>`
+            : `<span class="text-xs font-semibold text-slate-400">NT$ 0</span>`;
+
+        const isOpen = idx === 0;
+
+        const rowsHtml = items.map(item => {
+          const pending = pendingChanges.get(item.uuid);
+          const isDeleted = pending?.action === 'delete';
+          const isModified = pending?.action === 'edit';
+          const rowBg = isDeleted ? 'bg-rose-500/10 opacity-60 line-through' : isModified ? 'bg-amber-500/10' : 'hover:bg-slate-50 dark:hover:bg-zinc-800/50';
+          const amt = Number(item.amount) || 0;
+
+          if (isLoggedIn && canEditUI) {
+            const typeColor = item.type === '還錢' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold';
+            return `
+              <tr class="border-b border-slate-100 dark:border-zinc-800/80 transition ${rowBg}">
+                <td class="p-2.5 min-w-[130px]">
+                  <input type="date" value="${item.date || ''}" ${isDeleted ? 'disabled' : ''} onchange="handleInputChange('${item.uuid}', 'date', this.value)" class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
+                </td>
+                <td class="p-2.5 min-w-[95px]">
+                  <select ${isDeleted ? 'disabled' : ''} onchange="handleInputChange('${item.uuid}', 'type', this.value)" class="w-full px-2 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none ${typeColor}">
+                    <option value="借錢" class="text-rose-600 font-bold" ${item.type === '借錢' ? 'selected' : ''}>借錢</option>
+                    <option value="還錢" class="text-emerald-600 font-bold" ${item.type === '還錢' ? 'selected' : ''}>還錢</option>
+                  </select>
+                </td>
+                <td class="p-2.5 min-w-[105px]">
+                  <input type="number" value="${amt}" min="0" ${isDeleted ? 'disabled' : ''} onchange="handleInputChange('${item.uuid}', 'amount', this.value)" class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
+                </td>
+                <td class="p-2.5 min-w-[150px]">
+                  <input type="text" value="${item.note || ''}" placeholder="無" ${isDeleted ? 'disabled' : ''} onchange="handleInputChange('${item.uuid}', 'note', this.value)" class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
+                </td>
+                <td class="p-2.5 text-center w-12">
+                  <button type="button" onclick="togglePendingDelete('${item.uuid}')" title="${isDeleted ? '復原刪除' : '標記刪除'}" class="p-1.5 rounded-lg border transition ${isDeleted ? 'border-slate-400 text-slate-500 hover:bg-slate-200 dark:hover:bg-zinc-700' : 'border-rose-500/40 text-rose-500 hover:bg-rose-500/10'}">
+                    <i data-lucide="${isDeleted ? 'rotate-ccw' : 'trash-2'}" class="w-3.5 h-3.5"></i>
+                  </button>
+                </td>
+              </tr>
+            `;
+          }
+
+          const badgeHtml = item.type === '還錢'
+            ? `<span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">還錢</span>`
+            : `<span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400">借錢</span>`;
+          const amtClass = item.type === '還錢' ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold';
+
+          return `
+            <tr class="border-b border-slate-100 dark:border-zinc-800/80 last:border-none hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition">
+              <td class="py-3 px-3.5 text-sm font-medium">${item.date || ''}</td>
+              <td class="py-3 px-3.5">${badgeHtml}</td>
+              <td class="py-3 px-3.5 text-sm ${amtClass}">NT$ ${amt.toLocaleString()}</td>
+              <td class="py-3 px-3.5 text-sm">${item.note || '<span class="text-slate-400 text-xs">無</span>'}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="rounded-xl border border-slate-200 dark:border-zinc-800 overflow-hidden">
+            <button type="button" onclick="toggleAccordionPanel(${idx})" class="w-full px-4 py-3.5 bg-slate-50/70 dark:bg-zinc-800/50 hover:bg-slate-100/80 dark:hover:bg-zinc-800 flex items-center justify-between text-left transition">
+              <span class="font-bold text-sm flex items-center gap-2">
+                <i data-lucide="calendar" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+                ${displayTitle}
+              </span>
+              <div class="flex items-center gap-3">
+                <span class="px-2 py-0.5 text-xs rounded-full bg-slate-200/70 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">${items.length} 筆</span>
+                ${subtotalHtml}
+                <i data-lucide="chevron-down" id="monthChevron_${idx}" class="w-4 h-4 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}"></i>
+              </div>
+            </button>
+            <div id="monthPanel_${idx}" class="${isOpen ? '' : 'hidden'} overflow-x-auto bg-white dark:bg-[#1e1e1e]">
+              <table class="w-full text-left border-collapse whitespace-nowrap">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-zinc-800 text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
+                    <th onclick="handleTableSort('date')" class="py-2.5 px-3.5 cursor-pointer hover:text-blue-500 select-none">日期 ${getSortIconHtml('date')}</th>
+                    <th onclick="handleTableSort('type')" class="py-2.5 px-3.5 cursor-pointer hover:text-blue-500 select-none">類型 ${getSortIconHtml('type')}</th>
+                    <th onclick="handleTableSort('amount')" class="py-2.5 px-3.5 cursor-pointer hover:text-blue-500 select-none">金額 ${getSortIconHtml('amount')}</th>
+                    <th onclick="handleTableSort('note')" class="py-2.5 px-3.5 cursor-pointer hover:text-blue-500 select-none">備註 ${getSortIconHtml('note')}</th>
+                    ${(isLoggedIn && canEditUI) ? '<th class="py-2.5 px-2.5 text-center w-12">操作</th>' : ''}
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      refreshIcons();
+    }
+
+    // ==========================================
+    // 管理員編輯與 D1 批次同步
+    // ==========================================
+    function handleInputChange(uuid, field, value) {
+      if (!isLoggedIn || !canEditUI) return;
+      const record = globalHistoryData.find(item => item.uuid === uuid);
+      if (!record) return;
+
+      const val = field === 'amount' ? (Number(value) || 0) : value;
+      record[field] = val;
+
+      const currentPending = pendingChanges.get(uuid) || { action: 'edit', record: { ...record } };
+      if (currentPending.action === 'edit') {
+        currentPending.record[field] = val;
+        pendingChanges.set(uuid, currentPending);
+      }
+      updatePendingBadge();
+      renderHistoryList();
+    }
+
+    function togglePendingDelete(uuid) {
+      if (!canEditUI) return;
+      const isDeleting = !(pendingChanges.get(uuid)?.action === 'delete');
+      if (!isDeleting) pendingChanges.delete(uuid);
+      else pendingChanges.set(uuid, { action: 'delete' });
+
+      updatePendingBadge();
+      renderHistoryList();
+    }
+
+    async function batchSyncChanges() {
+      if (!isLoggedIn || !canEditUI) return;
+      if (pendingChanges.size === 0) {
+        Swal.fire({ icon: 'info', title: '無變更需要儲存', timer: 1100, showConfirmButton: false, ...getSwalStyle() });
+        return;
+      }
+
+      showBlockingOverlay(`正在批次寫入 ${pendingChanges.size} 筆變更至 D1...`);
+      setLoaderProgress(40, '執行資料庫交易中...');
+
+      try {
+        const changesArray = Array.from(pendingChanges.entries()).map(([uuid, change]) => ({
+          uuid,
+          action: change.action,
+          record: change.record
+        }));
+
+        const res = await apiPost('sync', {
+          sheet: currentSheetName,
+          password: adminPassword,
+          changes: changesArray
+        });
+
+        if (res.status === 'error' && res.message === '密碼錯誤') {
+          adminPassword = null;
+          isLoggedIn = false;
+          localStorage.removeItem('admin_pwd');
+          hideBlockingOverlay();
+          updateAuthUI();
+          throw new Error('管理密碼錯誤，請重新登入。');
+        }
+
+        if (res.status !== 'success') throw new Error(res.message || '同步失敗');
+
+        setLoaderProgress(100, '同步成功！');
+        pendingChanges.clear();
+        await loadData(false);
+        hideBlockingOverlay();
+        updatePendingBadge();
+        Swal.fire({ icon: 'success', title: '已同步完成！', timer: 1300, showConfirmButton: false, ...getSwalStyle() });
+      } catch (err) {
+        hideBlockingOverlay();
+        Swal.fire({ icon: 'error', title: '同步失敗', text: err.message, ...getSwalStyle() });
+      }
+    }
+
+    // ==========================================
+    // 公告展示與管理
+    // ==========================================
+    function renderAnnouncements() {
+      const container = document.getElementById('announcementContainer');
+      const visible = (globalAnnouncements || []).filter(item => !item.hidden);
+      if (visible.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const styleMap = {
+        info: { cls: 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300', icon: 'info' },
+        warning: { cls: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300', icon: 'triangle-alert' },
+        danger: { cls: 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300', icon: 'octagon-alert' },
+        success: { cls: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300', icon: 'check-circle' }
+      };
+
+      container.innerHTML = visible.map(item => {
+        const st = styleMap[item.type] || styleMap.info;
+        return `
+          <div class="px-4 py-3 rounded-xl border ${st.cls} flex items-center gap-2.5 text-sm font-medium shadow-sm">
+            <i data-lucide="${st.icon}" class="w-4 h-4 shrink-0"></i>
+            <div class="flex-grow">${item.content}</div>
+          </div>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    async function openAnnouncementSwal() {
+      if (!isLoggedIn || !canEditUI) return;
+      let localList = JSON.parse(JSON.stringify(globalAnnouncements || []));
+
+      const renderItems = () => {
+        if (localList.length === 0) return `<div class="text-center text-slate-400 py-6 text-sm">目前無公告事項</div>`;
+        return localList.map((item, i) => `
+          <div class="flex items-center gap-2 p-2.5 mb-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/70 ${item.hidden ? 'opacity-50' : ''}">
+            <input type="text" value="${item.content || ''}" placeholder="輸入公告內容..." oninput="window._annUpdate(${i}, 'content', this.value)" class="flex-grow px-3 py-1.5 text-sm rounded-lg bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:outline-none">
+            <select onchange="window._annUpdate(${i}, 'type', this.value)" class="px-2 py-1.5 text-xs rounded-lg bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700">
+              <option value="info" ${item.type === 'info' ? 'selected' : ''}>提示(藍)</option>
+              <option value="warning" ${item.type === 'warning' ? 'selected' : ''}>警告(黃)</option>
+              <option value="danger" ${item.type === 'danger' ? 'selected' : ''}>緊急(紅)</option>
+              <option value="success" ${item.type === 'success' ? 'selected' : ''}>成功(綠)</option>
+            </select>
+            <button type="button" onclick="window._annToggle(${i})" class="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-zinc-700" title="顯示/隱藏">
+              <i data-lucide="${item.hidden ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="window._annDel(${i})" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10" title="刪除">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `).join('');
+      };
+
+      window._annUpdate = (i, k, v) => { if (localList[i]) localList[i][k] = v; };
+      window._annToggle = (i) => { localList[i].hidden = !localList[i].hidden; document.getElementById('swalAnnList').innerHTML = renderItems(); refreshIcons(); };
+      window._annDel = (i) => { localList.splice(i, 1); document.getElementById('swalAnnList').innerHTML = renderItems(); refreshIcons(); };
+      window._annAdd = () => { localList.push({ content: '', type: 'info', hidden: false }); document.getElementById('swalAnnList').innerHTML = renderItems(); refreshIcons(); };
+
+      const result = await Swal.fire({
+        title: '公告事項管理',
+        width: '680px',
+        html: `
+          <div class="text-left mb-3">
+            <button type="button" onclick="window._annAdd()" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-blue-600 text-white hover:bg-blue-700 inline-flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增公告
+            </button>
+          </div>
+          <div id="swalAnnList" class="max-h-80 overflow-y-auto text-left">${renderItems()}</div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: '儲存公告',
+        cancelButtonText: '取消',
+        confirmButtonColor: '#2563eb',
+        didOpen: refreshIcons,
+        ...getSwalStyle()
+      });
+
+      if (result.isConfirmed) {
+        globalAnnouncements = localList.filter(a => a.content && a.content.trim() !== '');
+        renderAnnouncements();
+        Swal.fire({ title: '儲存公告中...', didOpen: () => Swal.showLoading(), ...getSwalStyle() });
+        try {
+          const res = await apiPost('announcements', {
+            sheet: currentSheetName,
+            password: adminPassword,
+            announcements: globalAnnouncements
+          });
+          if (res.status !== 'success') throw new Error(res.message);
+          Swal.fire({ icon: 'success', title: '公告已更新', timer: 1100, showConfirmButton: false, ...getSwalStyle() });
+        } catch (err) {
+          Swal.fire({ icon: 'error', title: '更新失敗', text: err.message, ...getSwalStyle() });
+        }
+      }
+    }
+
+    // ==========================================
+    // 統計圖表 Modal (Chart.js)
+    // ==========================================
+    let currentCharts = [];
+
+    function getGroupKey(dateStr, mode) {
+      if (!dateStr || dateStr.length < 10) return '其他';
+      if (mode === 'day') return dateStr;
+      if (mode === 'month') return dateStr.substring(0, 7);
+      if (mode === 'year') return dateStr.substring(0, 4);
+      const d = new Date(dateStr);
+      const firstDay = new Date(d.getFullYear(), 0, 1);
+      const week = Math.ceil((((d - firstDay) / 86400000) + firstDay.getDay() + 1) / 7);
+      return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
+    }
+
+    function showStatisticsModal() {
+      if (!globalHistoryData || globalHistoryData.length === 0) {
+        Swal.fire({ icon: 'info', title: '尚無帳務資料', text: '請先新增紀錄以查看統計圖表。', ...getSwalStyle() });
+        return;
+      }
+
+      currentCharts.forEach(c => c.destroy());
+      currentCharts = [];
+
+      let totalLend = 0, totalRepay = 0;
+      globalHistoryData.forEach(i => i.type === '還錢' ? totalRepay += Number(i.amount) : totalLend += Number(i.amount));
+
+      Swal.fire({
+        title: '詳細帳務統計圖表',
+        width: '720px',
+        html: `
+          <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+            <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800">
+              <div class="text-xs text-slate-500 dark:text-zinc-400">累計借款</div>
+              <div class="font-bold text-rose-500">NT$ ${totalLend.toLocaleString()}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800">
+              <div class="text-xs text-slate-500 dark:text-zinc-400">累計還款</div>
+              <div class="font-bold text-emerald-500">NT$ ${totalRepay.toLocaleString()}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800">
+              <div class="text-xs text-slate-500 dark:text-zinc-400">待還餘額</div>
+              <div class="font-bold text-blue-500">NT$ ${(totalLend - totalRepay).toLocaleString()}</div>
+            </div>
+          </div>
+
+          <div class="flex justify-center gap-2 mb-3">
+            <button type="button" onclick="switchChartTab('stat')" id="btnTab_stat" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-blue-600 text-white">借還統計</button>
+            <button type="button" onclick="switchChartTab('ratio')" id="btnTab_ratio" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-slate-200 dark:bg-zinc-800">總額比例</button>
+            <button type="button" onclick="switchChartTab('trend')" id="btnTab_trend" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-slate-200 dark:bg-zinc-800">待還走勢</button>
+          </div>
+
+          <div id="pane_stat">
+            <div class="flex justify-end gap-1 mb-2">
+              ${['day:天', 'week:週', 'month:月', 'year:年'].map(m => {
+                const [k, l] = m.split(':');
+                return `<button type="button" onclick="renderStatChart('${k}')" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-blue-600 hover:text-white">${l}</button>`;
+              }).join('')}
+            </div>
+            <div class="h-64 w-full"><canvas id="statBarChart"></canvas></div>
+          </div>
+
+          <div id="pane_ratio" class="hidden">
+            <div class="h-64 w-full flex justify-center"><canvas id="ratioDoughnutChart"></canvas></div>
+          </div>
+
+          <div id="pane_trend" class="hidden">
+            <div class="flex justify-end gap-1 mb-2">
+              ${['day:天', 'week:週', 'month:月', 'year:年'].map(m => {
+                const [k, l] = m.split(':');
+                return `<button type="button" onclick="renderTrendChart('${k}')" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-blue-600 hover:text-white">${l}</button>`;
+              }).join('')}
+            </div>
+            <div class="h-64 w-full"><canvas id="trendLineChart"></canvas></div>
+          </div>
+        `,
+        confirmButtonText: '關閉',
+        confirmButtonColor: '#2563eb',
+        ...getSwalStyle(),
+        didOpen: () => {
+          renderStatChart('month');
+          renderRatioChart(totalLend, totalRepay);
+          renderTrendChart('month');
+        }
+      });
+    }
+
+    window.switchChartTab = (tab) => {
+      ['stat', 'ratio', 'trend'].forEach(t => {
+        document.getElementById(`pane_${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`btnTab_${t}`);
+        btn.className = t === tab
+          ? 'px-3.5 py-1.5 text-xs font-semibold rounded-full bg-blue-600 text-white'
+          : 'px-3.5 py-1.5 text-xs font-semibold rounded-full bg-slate-200 dark:bg-zinc-800';
+      });
+    };
+
+    let statChartInstance = null, trendChartInstance = null;
+
+    window.renderStatChart = (mode) => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const sorted = [...globalHistoryData].sort((a, b) => a.date.localeCompare(b.date));
+      const map = {};
+      sorted.forEach(i => {
+        const k = getGroupKey(i.date, mode);
+        if (!map[k]) map[k] = { lend: 0, repay: 0 };
+        i.type === '還錢' ? map[k].repay += Number(i.amount) : map[k].lend += Number(i.amount);
+      });
+      const labels = Object.keys(map);
+      if (statChartInstance) statChartInstance.destroy();
+      statChartInstance = new Chart(document.getElementById('statBarChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: '借錢', data: labels.map(l => map[l].lend), backgroundColor: '#f43f5e', borderRadius: 6 },
+            { label: '還錢', data: labels.map(l => map[l].repay), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: isDark ? '#cbd5e1' : '#334155' } } },
+          scales: {
+            x: { ticks: { color: isDark ? '#94a3b8' : '#475569' } },
+            y: { ticks: { color: isDark ? '#94a3b8' : '#475569' }, beginAtZero: true }
+          }
+        }
+      });
+      currentCharts.push(statChartInstance);
+    };
+
+    function renderRatioChart(totalLend, totalRepay) {
+      const isDark = document.documentElement.classList.contains('dark');
+      const chart = new Chart(document.getElementById('ratioDoughnutChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['累計還款', '剩餘待還'],
+          datasets: [{
+            data: [totalRepay, Math.max(0, totalLend - totalRepay)],
+            backgroundColor: ['#10b981', '#f43f5e'],
+            borderColor: isDark ? '#1e1e1e' : '#ffffff',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: isDark ? '#cbd5e1' : '#334155' } } }
+        }
+      });
+      currentCharts.push(chart);
+    }
+
+    window.renderTrendChart = (mode) => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const sorted = [...globalHistoryData].sort((a, b) => a.date.localeCompare(b.date));
+      const map = {};
+      sorted.forEach(i => {
+        const k = getGroupKey(i.date, mode);
+        if (!map[k]) map[k] = 0;
+        map[k] += (i.type === '還錢' ? -Number(i.amount) : Number(i.amount));
+      });
+      let sum = 0;
+      const labels = Object.keys(map);
+      const values = labels.map(k => (sum += map[k]));
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(document.getElementById('trendLineChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: '待還餘額走勢',
+            data: values,
+            borderColor: '#3b82f6',
+            backgroundColor: 'rgba(59, 130, 246, 0.15)',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: isDark ? '#cbd5e1' : '#334155' } } },
+          scales: {
+            x: { ticks: { color: isDark ? '#94a3b8' : '#475569' } },
+            y: { ticks: { color: isDark ? '#94a3b8' : '#475569' } }
+          }
+        }
+      });
+      currentCharts.push(trendChartInstance);
+    };
+
+    // ==========================================
+    // 1:1 催帳圖卡生成 (HTML5 Canvas)
+    // ==========================================
+    function loadImage(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    async function showDebtReminderCardModal() {
+      const title = document.getElementById('appTitle').innerText || '帳務管理系統';
+      const todayStr = getLocalDateString();
+      const amountVal = currentTotalOwed || 0;
+      const fullUrl = `${window.location.origin}/?load=${encodeURIComponent(currentSheetName)}`;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1080;
+      const ctx = canvas.getContext('2d');
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
+      bgGrad.addColorStop(0, '#090d16');
+      bgGrad.addColorStop(0.5, '#111827');
+      bgGrad.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1080, 1080);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(60, 60, 960, 960);
+
+      const logoImg = await loadImage(SYSTEM_LOGO_URL);
+      if (logoImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(140, 140, 42, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(logoImg, 98, 98, 84, 84);
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 40px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(title, logoImg ? 205 : 110, 155);
+
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 28px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('帳務催繳通知', 970, 155);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 36px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('目前待還總金額', 540, 320);
+
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 104px system-ui, sans-serif';
+      ctx.fillText(`NT$ ${amountVal.toLocaleString()}`, 540, 455);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '500 32px system-ui, sans-serif';
+      ctx.fillText(`結算日期：${todayStr}`, 540, 545);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = '600 26px system-ui, sans-serif';
+      ctx.fillText('查看帳務明細連結：', 540, 690);
+
+      ctx.fillStyle = '#f1f5f9';
+      ctx.font = '500 26px system-ui, sans-serif';
+      ctx.fillText(fullUrl, 540, 745, 860);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 30px system-ui, sans-serif';
+      ctx.fillText('請撥空核對帳務並盡快結清，感謝您的配合！', 540, 865);
+
+      const imgDataUrl = canvas.toDataURL('image/png');
+
+      Swal.fire({
+        title: '催帳圖卡與分享',
+        width: '540px',
+        html: `
+          <img src="${imgDataUrl}" class="w-full rounded-2xl border border-slate-200 dark:border-zinc-700 shadow-lg mb-3">
+          <button type="button" onclick="navigator.clipboard.writeText('${fullUrl}').then(() => Swal.showValidationMessage('已複製連結！'))" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm">
+            複製專屬帳務網頁連結
+          </button>
+          <p class="text-xs text-slate-400 mt-2">可直接長按或右鍵圖片另存傳送給對方</p>
+        `,
+        showConfirmButton: false,
+        showCancelButton: true,
+        cancelButtonText: '關閉',
+        ...getSwalStyle()
+      });
+    }
+
+    // ==========================================
+    // 初始化與新增紀錄監聽
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('date').value = getLocalDateString();
+      updateAuthUI();
+      loadData(true);
+
+      document.getElementById('ledgerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const dateVal = document.getElementById('date').value;
+        const typeVal = document.getElementById('type').value;
+        const amountVal = Number(document.getElementById('amount').value) || 0;
+        const noteVal = document.getElementById('note').value;
+
+        if (!dateVal || amountVal <= 0) return;
+
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.innerText = '寫入 D1 中...';
+
+        try {
+          const uuid = Math.random().toString(36).substring(2, 10);
+          const res = await apiPost('add', {
+            sheet: currentSheetName,
+            date: dateVal,
+            type: typeVal,
+            amount: amountVal,
+            note: noteVal,
+            uuid
+          });
+
+          if (res.status !== 'success') throw new Error(res.message || '新增失敗');
+
+          document.getElementById('amount').value = '';
+          document.getElementById('note').value = '';
+          const alertEl = document.getElementById('submitAlert');
+          alertEl.classList.remove('hidden');
+          setTimeout(() => alertEl.classList.add('hidden'), 2200);
+
+          await loadData(false);
+        } catch (err) {
+          Swal.fire({ icon: 'error', title: '新增失敗', text: err.message, ...getSwalStyle() });
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="send" class="w-4 h-4"></i> 送出紀錄`;
+          refreshIcons();
+        }
+      });
+    });
   </script>
 </body>
 </html>
