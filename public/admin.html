@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>D1 資料庫控制後台</title>
+  <link rel="icon" type="image/png" href="https://dinhertw.github.io/money/icon.png">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons & SweetAlert2 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    html.dark input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0f1115] dark:text-slate-100 min-h-screen flex flex-col antialiased">
+
+  <!-- 登入驗證畫面 -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#181b20] border border-slate-200 dark:border-zinc-800 p-7 shadow-2xl">
+      <div class="w-12 h-12 rounded-xl bg-blue-600/15 text-blue-500 flex items-center justify-center mb-4">
+        <i data-lucide="database" class="w-6 h-6"></i>
+      </div>
+      <h1 class="text-xl font-bold mb-1">D1 資料控制後台</h1>
+      <p class="text-xs text-slate-500 dark:text-zinc-400 mb-5">請輸入後台管理密碼（預設 0000）</p>
+      
+      <form id="loginForm" class="space-y-4">
+        <input type="password" id="masterKeyInput" required placeholder="輸入管理密碼..." class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:outline-none focus:border-blue-500">
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">
+          進入後台
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 頂部控制列 -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-[#16191e]/85 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- 左側：標題與帳本選擇器 -->
+      <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-400">
+          <i data-lucide="table-properties" class="w-5 h-5"></i>
+          <span>資料控制後台</span>
+        </div>
+
+        <span class="text-slate-300 dark:text-zinc-700">|</span>
+
+        <div class="flex items-center gap-2">
+          <label for="ledgerSelect" class="text-xs text-slate-500 dark:text-zinc-400">目前帳本：</label>
+          <select id="ledgerSelect" onchange="switchLedger(this.value)" class="px-3 py-1.5 text-sm font-medium rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 focus:outline-none focus:border-blue-500">
+            <option value="">載入中...</option>
+          </select>
+
+          <button type="button" onclick="openLedgerManagerModal()" title="新增或管理帳本（使用者）" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 hover:border-blue-500 transition">
+            <i data-lucide="folder-cog" class="w-3.5 h-3.5 text-blue-500"></i>
+            <span>帳本管理</span>
+          </button>
+
+          <a id="openFrontendLink" href="/" target="_blank" title="開啟前台檢視" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 hover:border-blue-500 transition">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>前台</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 右側：操作按鈕 -->
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="addNewRow()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 dark:bg-zinc-700 hover:bg-slate-700 dark:hover:bg-zinc-600 text-white transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>新增一列</span>
+        </button>
+
+        <button type="button" id="saveAllBtn" onclick="saveAllChanges()" class="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span>儲存變更</span>
+          <span id="changeCountBadge" class="hidden px-1.5 py-0.2 bg-white text-emerald-700 rounded-full font-bold">0</span>
+        </button>
+
+        <button type="button" onclick="loadTableData()" title="重新整理" class="p-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+
+        <button type="button" onclick="logout()" title="登出後台" class="p-1.5 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區：資料表格 -->
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-grow">
+    
+    <!-- 狀態統計列 -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs text-slate-500 dark:text-zinc-400">
+      <div class="flex items-center gap-4">
+        <span>總筆數：<strong id="statCount" class="text-slate-800 dark:text-slate-200">0</strong> 筆</span>
+        <span>待還總額：<strong id="statBalance" class="text-blue-500 font-bold">NT$ 0</strong></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-blue-500/30 border border-blue-500"></span> 新增列
+        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-500/30 border border-amber-500 ml-2"></span> 已修改
+        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-rose-500/30 border border-rose-500 ml-2"></span> 標記刪除
+      </div>
+    </div>
+
+    <!-- 表格卡片 -->
+    <div class="rounded-2xl bg-white dark:bg-[#181b20] border border-slate-200 dark:border-zinc-800 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/60 text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
+              <th class="py-3 px-4 w-32">ID</th>
+              <th class="py-3 px-4 w-40">日期</th>
+              <th class="py-3 px-4 w-32">類型</th>
+              <th class="py-3 px-4 w-36">金額</th>
+              <th class="py-3 px-4 min-w-[220px]">備註</th>
+              <th class="py-3 px-4 w-44">更新時間</th>
+              <th class="py-3 px-4 w-20 text-center">操作</th>
+            </tr>
+          </thead>
+          <tbody id="dataTableBody" class="divide-y divide-slate-100 dark:divide-zinc-800/80 text-sm">
+            <tr>
+              <td colspan="7" class="py-12 text-center text-slate-400">載入資料中...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    let masterKey = localStorage.getItem('d1_admin_key') || '';
+    let ledgersList = [];
+    let currentSheet = new URLSearchParams(window.location.search).get('sheet') || '';
+    let tableRows = []; // { id, date, type, amount, note, updated_at, _status: 'normal'|'new'|'edited'|'deleted' }
+
+    function refreshIcons() {
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function genId() {
+      return Math.random().toString(36).substring(2, 10);
+    }
+
+    // ==========================================
+    // API 呼叫封裝
+    // ==========================================
+    async function adminFetch(url, options = {}) {
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Key': masterKey,
+          ...(options.headers || {})
+        }
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        logout();
+        throw new Error('驗證失效，請重新輸入後台密碼');
+      }
+      return data;
+    }
+
+    // ==========================================
+    // 登入與登出
+    // ==========================================
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inputKey = document.getElementById('masterKeyInput').value.trim();
+      if (!inputKey) return;
+
+      masterKey = inputKey;
+      try {
+        const res = await adminFetch('/api/admin', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'login' })
+        });
+        if (res.status === 'success') {
+          localStorage.setItem('d1_admin_key', masterKey);
+          document.getElementById('loginScreen').classList.add('hidden');
+          loadTableData();
+        }
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: '登入失敗', text: err.message, background: '#181b20', color: '#f1f5f9' });
+      }
+    });
+
+    function logout() {
+      masterKey = '';
+      localStorage.removeItem('d1_admin_key');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      document.getElementById('masterKeyInput').value = '';
+    }
+
+    // ==========================================
+    // 載入與渲染表格資料
+    // ==========================================
+    async function loadTableData() {
+      try {
+        const query = currentSheet ? `?sheet=${encodeURIComponent(currentSheet)}` : '';
+        const res = await adminFetch(`/api/admin${query}`);
+        if (res.status !== 'success') throw new Error(res.message);
+
+        ledgersList = res.ledgers || [];
+        currentSheet = res.activeSheet;
+
+        // 更新網址與前台連結
+        const url = new URL(window.location);
+        url.searchParams.set('sheet', currentSheet);
+        window.history.replaceState({}, '', url);
+        document.getElementById('openFrontendLink').href = `/?load=${encodeURIComponent(currentSheet)}&edit=1`;
+
+        // 渲染帳本下拉選單
+        const select = document.getElementById('ledgerSelect');
+        if (ledgersList.length === 0) {
+          select.innerHTML = `<option value="default">尚無帳本 (請點右側帳本管理建立)</option>`;
+        } else {
+          select.innerHTML = ledgersList.map(l =>
+            `<option value="${l.sheet_name}" ${l.sheet_name === currentSheet ? 'selected' : ''}>${l.title} (${l.sheet_name})</option>`
+          ).join('');
+        }
+
+        // 初始化表格資料
+        tableRows = (res.records || []).map(r => ({
+          ...r,
+          _status: 'normal'
+        }));
+
+        renderTable();
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: '讀取失敗', text: err.message, background: '#181b20', color: '#f1f5f9' });
+      }
+    }
+
+    function switchLedger(sheetName) {
+      if (hasUnsavedChanges()) {
+        if (!confirm('目前有尚未儲存的修改，確定要切換帳本嗎？')) {
+          document.getElementById('ledgerSelect').value = currentSheet;
+          return;
+        }
+      }
+      currentSheet = sheetName;
+      loadTableData();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('dataTableBody');
+      updateStatsAndBadge();
+
+      if (tableRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-slate-400">此帳本目前無資料，點擊右上角「新增一列」開始建立。</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = tableRows.map((row, idx) => {
+        const isDeleted = row._status === 'deleted';
+        const isNew = row._status === 'new';
+        const isEdited = row._status === 'edited';
+
+        let rowClass = 'hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition';
+        if (isNew) rowClass = 'bg-blue-500/10';
+        else if (isEdited) rowClass = 'bg-amber-500/10';
+        else if (isDeleted) rowClass = 'bg-rose-500/10 opacity-55 line-through';
+
+        const typeColor = row.type === '還錢' ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
+
+        return `
+          <tr class="${rowClass}">
+            <!-- ID -->
+            <td class="py-2.5 px-4 font-mono text-xs text-slate-400 select-all">
+              ${row.id}
+              ${isNew ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] bg-blue-600 text-white rounded">NEW</span>' : ''}
+            </td>
+
+            <!-- 日期 -->
+            <td class="py-2 px-4">
+              <input type="date" value="${row.date || ''}" ${isDeleted ? 'disabled' : ''}
+                onchange="updateCell(${idx}, 'date', this.value)"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
+            </td>
+
+            <!-- 類型 -->
+            <td class="py-2 px-4">
+              <select ${isDeleted ? 'disabled' : ''}
+                onchange="updateCell(${idx}, 'type', this.value)"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none ${typeColor}">
+                <option value="借錢" class="text-rose-500 font-bold" ${row.type === '借錢' ? 'selected' : ''}>借錢</option>
+                <option value="還錢" class="text-emerald-500 font-bold" ${row.type === '還錢' ? 'selected' : ''}>還錢</option>
+              </select>
+            </td>
+
+            <!-- 金額 -->
+            <td class="py-2 px-4">
+              <input type="number" min="0" value="${row.amount}" ${isDeleted ? 'disabled' : ''}
+                onchange="updateCell(${idx}, 'amount', this.value)"
+                class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
+            </td>
+
+            <!-- 備註 -->
+            <td class="py-2 px-4">
+              <input type="text" value="${row.note || ''}" placeholder="輸入備註..." ${isDeleted ? 'disabled' : ''}
+                onchange="updateCell(${idx}, 'note', this.value)"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
+            </td>
+
+            <!-- 更新時間 -->
+            <td class="py-2.5 px-4 font-mono text-xs text-slate-400">
+              ${row.updated_at || '-'}
+            </td>
+
+            <!-- 操作 -->
+            <td class="py-2 px-4 text-center">
+              <button type="button" onclick="toggleDeleteRow(${idx})" title="${isDeleted ? '復原' : '刪除'}"
+                class="p-1.5 rounded-lg border transition ${isDeleted ? 'border-slate-500 text-slate-400 hover:bg-zinc-800' : 'border-rose-500/40 text-rose-500 hover:bg-rose-500/15'}">
+                <i data-lucide="${isDeleted ? 'rotate-ccw' : 'trash-2'}" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      refreshIcons();
+    }
+
+    // ==========================================
+    // 表格行內操作 (新增 / 修改 / 刪除)
+    // ==========================================
+    function addNewRow() {
+      tableRows.unshift({
+        id: genId(),
+        date: getTodayStr(),
+        type: '借錢',
+        amount: 0,
+        note: '',
+        updated_at: '尚未儲存',
+        _status: 'new'
+      });
+      renderTable();
+    }
+
+    function updateCell(idx, field, val) {
+      const row = tableRows[idx];
+      if (!row) return;
+      row[field] = field === 'amount' ? (Number(val) || 0) : val;
+      if (row._status === 'normal') {
+        row._status = 'edited';
+      }
+      renderTable();
+    }
+
+    function toggleDeleteRow(idx) {
+      const row = tableRows[idx];
+      if (!row) return;
+
+      if (row._status === 'new') {
+        // 尚未寫入資料庫的新列直接移除
+        tableRows.splice(idx, 1);
+      } else if (row._status === 'deleted') {
+        row._status = 'edited';
+      } else {
+        row._status = 'deleted';
+      }
+      renderTable();
+    }
+
+    function hasUnsavedChanges() {
+      return tableRows.some(r => r._status !== 'normal');
+    }
+
+    function updateStatsAndBadge() {
+      const activeRows = tableRows.filter(r => r._status !== 'deleted');
+      let balance = 0;
+      activeRows.forEach(r => {
+        const amt = Number(r.amount) || 0;
+        balance += r.type === '還錢' ? -amt : amt;
+      });
+
+      document.getElementById('statCount').innerText = activeRows.length;
+      document.getElementById('statBalance').innerText = `NT$ ${balance.toLocaleString()}`;
+
+      const changedCount = tableRows.filter(r => r._status !== 'normal').length;
+      const badge = document.getElementById('changeCountBadge');
+      if (changedCount > 0) {
+        badge.innerText = changedCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // 批次儲存變更至 D1
+    // ==========================================
+    async function saveAllChanges() {
+      const creates = tableRows.filter(r => r._status === 'new');
+      const updates = tableRows.filter(r => r._status === 'edited');
+      const deletes = tableRows.filter(r => r._status === 'deleted').map(r => r.id);
+
+      if (creates.length === 0 && updates.length === 0 && deletes.length === 0) {
+        Swal.fire({ icon: 'info', title: '目前沒有任何變更', timer: 1100, showConfirmButton: false, background: '#181b20', color: '#f1f5f9' });
+        return;
+      }
+
+      const btn = document.getElementById('saveAllBtn');
+      btn.disabled = true;
+
+      try {
+        const res = await adminFetch('/api/admin', {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'saveTable',
+            sheet_name: currentSheet,
+            creates,
+            updates,
+            deletes
+          })
+        });
+
+        if (res.status !== 'success') throw new Error(res.message);
+
+        Swal.fire({ icon: 'success', title: '已成功寫入 D1！', timer: 1200, showConfirmButton: false, background: '#181b20', color: '#f1f5f9' });
+        await loadTableData();
+      } catch (err) {
+        Swal.fire({ icon: 'error', title: '儲存失敗', text: err.message, background: '#181b20', color: '#f1f5f9' });
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==========================================
+    // 帳本 (使用者) 管理彈窗
+    // ==========================================
+    async function openLedgerManagerModal() {
+      const listHtml = ledgersList.map(l => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 mb-2 text-left">
+          <div>
+            <div class="font-bold text-sm text-white">${l.title}</div>
+            <div class="text-xs text-zinc-400 font-mono">代號: ${l.sheet_name} ｜ 前台密碼: ${l.password}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="fillLedgerForm('${l.sheet_name}', '${l.title.replace(/'/g, "\\'")}', '${l.password.replace(/'/g, "\\'")}')" class="px-2.5 py-1 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30">編輯</button>
+            <button type="button" onclick="deleteLedger('${l.sheet_name}')" class="px-2.5 py-1 text-xs rounded-lg bg-rose-600/20 text-rose-400 hover:bg-rose-600/30">刪除</button>
+          </div>
+        </div>
+      `).join('') || '<div class="text-xs text-zinc-500 py-3">尚無任何帳本</div>';
+
+      await Swal.fire({
+        title: '帳本（使用者）管理',
+        width: '560px',
+        background: '#181b20',
+        color: '#f1f5f9',
+        html: `
+          <div class="text-left space-y-3 mb-4 p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800">
+            <div class="text-xs font-semibold text-blue-400">新增 / 修改帳本</div>
+            <div class="grid grid-cols-3 gap-2">
+              <input type="text" id="swalSheetName" placeholder="代號 (如: ming)" class="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-700 text-white">
+              <input type="text" id="swalSheetTitle" placeholder="標題 (如: 阿明帳本)" class="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-700 text-white">
+              <input type="text" id="swalSheetPwd" placeholder="前台密碼 (如: 1234)" class="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-700 text-white">
+            </div>
+            <button type="button" onclick="submitUpsertLedger()" class="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">儲存帳本設定</button>
+          </div>
+          <div class="text-left text-xs text-zinc-400 mb-1.5">現有帳本列表：</div>
+          <div class="max-h-56 overflow-y-auto">${listHtml}</div>
+        `,
+        showConfirmButton: false,
+        showCancelButton: true,
+        cancelButtonText: '關閉'
+      });
+    }
+
+    window.fillLedgerForm = (name, title, pwd) => {
+      document.getElementById('swalSheetName').value = name;
+      document.getElementById('swalSheetTitle').value = title;
+      document.getElementById('swalSheetPwd').value = pwd;
+    };
+
+    window.submitUpsertLedger = async () => {
+      const sheet_name = document.getElementById('swalSheetName').value.trim();
+      const title = document.getElementById('swalSheetTitle').value.trim();
+      const password = document.getElementById('swalSheetPwd').value.trim();
+
+      if (!sheet_name || !password) {
+        Swal.showValidationMessage('請填寫帳本代號與密碼');
+        return;
+      }
+
+      try {
+        const res = await adminFetch('/api/admin', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'upsertLedger', sheet_name, title, password })
+        });
+        if (res.status !== 'success') throw new Error(res.message);
+
+        currentSheet = sheet_name;
+        Swal.close();
+        await loadTableData();
+        Swal.fire({ icon: 'success', title: '帳本已儲存', timer: 1100, showConfirmButton: false, background: '#181b20', color: '#f1f5f9' });
+      } catch (err) {
+        Swal.showValidationMessage(err.message);
+      }
+    };
+
+    window.deleteLedger = async (sheet_name) => {
+      if (!confirm(`確定要刪除帳本「${sheet_name}」嗎？該帳本底下的所有紀錄也會一併永久刪除！`)) return;
+
+      try {
+        const res = await adminFetch('/api/admin', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'deleteLedger', sheet_name })
+        });
+        if (res.status !== 'success') throw new Error(res.message);
+
+        if (currentSheet === sheet_name) currentSheet = '';
+        Swal.close();
+        await loadTableData();
+      } catch (err) {
+        Swal.showValidationMessage(err.message);
+      }
+    };
+
+    // ==========================================
+    // 初始化
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshIcons();
+      if (masterKey) {
+        document.getElementById('loginScreen').classList.add('hidden');
+        loadTableData();
+      }
+    });
+  </script>
+</body>
+</html>
