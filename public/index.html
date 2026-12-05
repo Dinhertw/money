@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>帳務管理系統</title>
   <link rel="icon" type="image/png" href="https://dinhertw.github.io/money/icon.png">
 
@@ -14,8 +14,13 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
-      font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Roboto', 'Segoe UI', sans-serif;
+      overscroll-behavior-y: none;
     }
 
     /* 阻塞式毛玻璃載入遮罩 */
@@ -23,95 +28,203 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: opacity 0.35s ease, visibility 0.35s ease;
+      transition: opacity 0.3s ease;
     }
-    .overlay-light { background-color: rgba(248, 250, 252, 0.88); }
-    .overlay-dark { background-color: rgba(18, 18, 18, 0.88); }
+    .overlay-light { background-color: rgba(248, 250, 252, 0.85); }
+    .overlay-dark { background-color: rgba(12, 14, 18, 0.85); }
 
-    .hero-gradient-light {
-      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%) !important;
+    /* 毛玻璃頂部導覽列 */
+    .glass-app-bar {
+      backdrop-filter: blur(16px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
     }
-    .hero-gradient-dark {
-      background: linear-gradient(135deg, #1f242d 0%, #161a22 100%) !important;
+    .v-theme--light .glass-app-bar {
+      background-color: rgba(255, 255, 255, 0.78) !important;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    }
+    .v-theme--dark .glass-app-bar {
+      background-color: rgba(18, 20, 26, 0.78) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+    }
+
+    /* 現代化漸層餘額卡片 */
+    .hero-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px !important;
+    }
+    .v-theme--light .hero-card {
+      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%) !important;
+      color: #ffffff !important;
+      box-shadow: 0 14px 32px -8px rgba(37, 99, 235, 0.38) !important;
+    }
+    .v-theme--dark .hero-card {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+      border: 1px solid rgba(255, 255, 255, 0.1) !important;
+      box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.5) !important;
+    }
+    .hero-card::after {
+      content: '';
+      position: absolute;
+      top: -40%;
+      right: -20%;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* 玻璃質感統計子區塊 */
+    .glass-sub-pill {
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+    }
+
+    /* 現代化圓角卡片與清單 */
+    .modern-card {
+      border-radius: 22px !important;
+    }
+    .v-theme--light .modern-card {
+      background-color: #ffffff !important;
+      border: 1px solid rgba(15, 23, 42, 0.07) !important;
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.04) !important;
+    }
+    .v-theme--dark .modern-card {
+      background-color: #16181f !important;
+      border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    }
+
+    /* 手機底部懸浮操作列 */
+    .mobile-bottom-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 900;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      border-radius: 999px;
+      padding: 6px;
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+    }
+    .v-theme--light .mobile-bottom-dock {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    }
+    .v-theme--dark .mobile-bottom-dock {
+      background: rgba(28, 31, 40, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 抽屜頂部拖曳指示條 */
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background-color: rgba(148, 163, 184, 0.45);
+      margin: 0 auto 12px auto;
+    }
+
+    /* 金額數字等寬對齊 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
     }
   </style>
 </head>
 <body>
   <div id="app">
-    <v-app :theme="resolvedTheme">
+    <v-app :theme="resolvedTheme" :style="{ backgroundColor: resolvedTheme === 'dark' ? '#0d0f14' : '#f4f6fa' }">
 
       <!-- 阻塞式全螢幕載入遮罩 -->
       <div v-if="blockingLoading" id="blockingOverlay" :class="resolvedTheme === 'dark' ? 'overlay-dark' : 'overlay-light'">
-        <v-card width="380" rounded="xl" elevation="8" class="pa-6 text-center">
-          <v-avatar color="primary" size="64" rounded="xl" class="mb-4 elevation-4">
-            <v-icon size="34">mdi-calculator-variant</v-icon>
+        <v-card width="340" rounded="xl" elevation="10" class="pa-6 text-center modern-card">
+          <v-avatar color="primary" size="58" rounded="xl" class="mb-4 elevation-3">
+            <v-icon size="30">mdi-wallet-bifold</v-icon>
           </v-avatar>
-          <div class="text-h6 font-weight-bold mb-1">{{ appTitle }}</div>
-          <div class="text-body-2 text-medium-emphasis mb-4">{{ loaderStatus }}</div>
-          <v-progress-linear v-model="loaderProgress" color="primary" height="8" rounded striped></v-progress-linear>
+          <div class="text-subtitle-1 font-weight-bold mb-1">{{ appTitle }}</div>
+          <div class="text-caption text-medium-emphasis mb-4">{{ loaderStatus }}</div>
+          <v-progress-linear v-model="loaderProgress" color="primary" height="6" rounded></v-progress-linear>
           <div class="d-flex justify-space-between text-caption text-medium-emphasis mt-2">
-            <span>Cloudflare D1 同步中</span>
-            <span class="font-weight-bold text-primary">{{ loaderProgress }}%</span>
+            <span>D1 雲端同步</span>
+            <span class="font-weight-bold text-primary tabular-nums">{{ loaderProgress }}%</span>
           </div>
         </v-card>
       </div>
 
-      <v-main>
-        <v-container style="max-width: 840px;" class="py-5">
-
-          <!-- 頂部列 -->
-          <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
-            <div class="d-flex align-center ga-2 text-primary font-weight-bold text-h6">
-              <v-icon size="28">mdi-calculator-variant</v-icon>
-              <span>{{ appTitle }}</span>
-            </div>
-
-            <div class="d-flex align-center ga-2 flex-wrap">
-              <v-btn
-                v-if="isLoggedIn && canEditUI"
-                color="amber-darken-2"
-                variant="tonal"
-                size="small"
-                rounded="pill"
-                prepend-icon="mdi-bullhorn"
-                @click="openAnnouncementDialog"
-              >
-                公告管理
-              </v-btn>
-
-              <v-btn
-                v-if="isLoggedIn && canEditUI"
-                color="success"
-                variant="elevated"
-                size="small"
-                rounded="pill"
-                prepend-icon="mdi-content-save"
-                @click="batchSyncChanges"
-              >
-                儲存變更
-                <v-badge v-if="pendingCount > 0" :content="pendingCount" color="white" text-color="success" inline class="ml-1"></v-badge>
-              </v-btn>
-
-              <v-btn
-                v-if="canEditUI"
-                :color="isLoggedIn ? 'error' : 'primary'"
-                variant="outlined"
-                size="small"
-                rounded="pill"
-                :prepend-icon="isLoggedIn ? 'mdi-logout' : 'mdi-lock'"
-                @click="handleAuthAction"
-              >
-                {{ isLoggedIn ? '登出管理員' : '管理員登入' }}
-              </v-btn>
-            </div>
+      <!-- 毛玻璃頂部導覽列 -->
+      <v-app-bar flat class="glass-app-bar" height="62">
+        <v-container class="d-flex align-center justify-space-between py-0 px-4" style="max-width: 780px;">
+          <div class="d-flex align-center ga-2.5 text-truncate">
+            <v-avatar color="primary" variant="tonal" size="36" rounded="lg">
+              <v-icon size="20">mdi-wallet-bifold</v-icon>
+            </v-avatar>
+            <span class="font-weight-bold text-subtitle-1 text-sm-h6 text-truncate">{{ appTitle }}</span>
           </div>
 
-          <!-- 系統公告展示區 -->
+          <div class="d-flex align-center ga-1.5">
+            <!-- 公告管理鈕 -->
+            <v-btn
+              v-if="isLoggedIn && canEditUI"
+              icon
+              size="small"
+              variant="tonal"
+              color="amber-darken-2"
+              title="公告管理"
+              @click="openAnnouncementDialog"
+            >
+              <v-icon size="19">mdi-bullhorn-outline</v-icon>
+            </v-btn>
+
+            <!-- 批次儲存變更鈕 -->
+            <v-btn
+              v-if="isLoggedIn && canEditUI && pendingCount > 0"
+              color="success"
+              variant="elevated"
+              size="small"
+              rounded="pill"
+              prepend-icon="mdi-check"
+              @click="batchSyncChanges"
+            >
+              儲存 ({{ pendingCount }})
+            </v-btn>
+
+            <!-- 主題快速切換鈕 -->
+            <v-btn icon size="small" variant="text" @click="cycleTheme" :title="`目前主題：${themeLabel}`">
+              <v-icon size="20">{{ themeIcon }}</v-icon>
+            </v-btn>
+
+            <!-- 管理員登入/登出 (?edit=1) -->
+            <v-btn
+              v-if="canEditUI"
+              :color="isLoggedIn ? 'error' : 'primary'"
+              :variant="isLoggedIn ? 'tonal' : 'flat'"
+              size="small"
+              rounded="pill"
+              :prepend-icon="isLoggedIn ? 'mdi-logout' : 'mdi-shield-key-outline'"
+              @click="handleAuthAction"
+            >
+              <span class="d-none d-sm-inline">{{ isLoggedIn ? '登出' : '管理' }}</span>
+            </v-btn>
+          </div>
+        </v-container>
+      </v-app-bar>
+
+      <!-- 主內容區域 -->
+      <v-main class="pb-16">
+        <v-container style="max-width: 780px;" class="px-4 pt-4 pb-12">
+
+          <!-- 系統公告區 -->
           <div v-if="visibleAnnouncements.length > 0" class="d-flex flex-column ga-2 mb-4">
             <v-alert
               v-for="(ann, idx) in visibleAnnouncements"
@@ -119,311 +232,431 @@
               :type="mapAlertType(ann.type)"
               variant="tonal"
               density="compact"
-              rounded="lg"
-              border="start"
+              rounded="xl"
+              class="text-body-2 font-weight-medium"
             >
               {{ ann.content }}
             </v-alert>
           </div>
 
-          <!-- 區塊 1：目前待還總金額 Hero 卡片 -->
-          <v-card
-            rounded="xl"
-            variant="outlined"
-            class="pa-5 mb-5"
-            :class="resolvedTheme === 'dark' ? 'hero-gradient-dark' : 'hero-gradient-light'"
-          >
-            <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
-              <div class="d-flex align-center ga-2 text-subtitle-1 font-weight-medium">
-                <v-icon color="primary">mdi-wallet</v-icon>
-                <span>目前待還總金額</span>
-              </div>
+          <!-- Hero 待還總額主卡片 -->
+          <v-card class="hero-card pa-5 pa-sm-6 mb-5" elevation="0">
+            <div class="d-flex align-center justify-space-between mb-1">
+              <span class="text-body-2 opacity-85 font-weight-medium d-flex align-center ga-1.5">
+                <v-icon size="18">mdi-cash-clock</v-icon>
+                目前待還總金額
+              </span>
 
-              <div class="d-flex align-center ga-2">
-                <v-btn size="small" variant="tonal" color="primary" rounded="pill" prepend-icon="mdi-chart-bar" @click="openStatisticsModal">
+              <!-- 桌面版快捷操作按鈕 -->
+              <div class="d-none d-sm-flex align-center ga-2">
+                <v-btn
+                  size="small"
+                  rounded="pill"
+                  variant="flat"
+                  style="background: rgba(255,255,255,0.18); color: #fff;"
+                  prepend-icon="mdi-chart-areaspline"
+                  @click="openStatisticsModal"
+                >
                   統計圖表
                 </v-btn>
-                <v-btn size="small" variant="tonal" color="error" rounded="pill" prepend-icon="mdi-share-variant" @click="openDebtCardModal">
+                <v-btn
+                  size="small"
+                  rounded="pill"
+                  variant="flat"
+                  style="background: rgba(255,255,255,0.18); color: #fff;"
+                  prepend-icon="mdi-qrcode-scan"
+                  @click="openDebtCardModal"
+                >
                   催帳圖卡
                 </v-btn>
               </div>
             </div>
 
-            <div class="text-h4 sm:text-h3 font-weight-black mt-1" :class="resolvedTheme === 'dark' ? 'text-white' : 'text-blue-darken-4'">
+            <!-- 金額大數字 -->
+            <div class="text-h3 text-sm-h2 font-weight-black tracking-tight tabular-nums my-2">
               NT$ {{ totalOwed.toLocaleString() }}
             </div>
+
+            <!-- 累計借出 / 累計已還 子摘要 -->
+            <v-row dense class="mt-3">
+              <v-col cols="6">
+                <div class="glass-sub-pill px-3.5 py-2.5">
+                  <div class="text-caption opacity-75">累計借款</div>
+                  <div class="text-subtitle-2 text-sm-subtitle-1 font-weight-bold tabular-nums">
+                    NT$ {{ statsSummary.lend.toLocaleString() }}
+                  </div>
+                </div>
+              </v-col>
+              <v-col cols="6">
+                <div class="glass-sub-pill px-3.5 py-2.5">
+                  <div class="text-caption opacity-75">累計已還</div>
+                  <div class="text-subtitle-2 text-sm-subtitle-1 font-weight-bold tabular-nums">
+                    NT$ {{ statsSummary.repay.toLocaleString() }}
+                  </div>
+                </div>
+              </v-col>
+            </v-row>
           </v-card>
 
-          <!-- 區塊 2：新增紀錄卡片 (?edit=1 顯示) -->
-          <v-card v-if="canEditUI" rounded="xl" variant="outlined" class="pa-5 mb-5">
-            <div class="d-flex align-center ga-2 text-h6 font-weight-bold mb-4">
-              <v-icon color="primary">mdi-file-document-edit-outline</v-icon>
-              <span>新增紀錄</span>
+          <!-- 桌面版快速新增區塊 (?edit=1 顯示；手機版改用底部抽屜以節省空間) -->
+          <v-card v-if="canEditUI" class="modern-card pa-5 mb-5 d-none d-sm-block" elevation="0">
+            <div class="d-flex align-center justify-space-between mb-3">
+              <div class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold">
+                <v-icon color="primary">mdi-plus-circle</v-icon>
+                <span>快速記帳</span>
+              </div>
+              <v-btn-toggle v-model="newForm.type" mandatory density="compact" rounded="pill" :color="newForm.type === '借錢' ? 'error' : 'success'">
+                <v-btn value="借錢" size="small" prepend-icon="mdi-arrow-top-right">借錢</v-btn>
+                <v-btn value="還錢" size="small" prepend-icon="mdi-arrow-bottom-left">還錢</v-btn>
+              </v-btn-toggle>
             </div>
 
             <v-form @submit.prevent="submitNewRecord">
               <v-row dense>
-                <v-col cols="6">
-                  <v-text-field
-                    v-model="newForm.date"
-                    label="日期"
-                    type="date"
-                    variant="outlined"
-                    density="comfortable"
-                    required
-                  ></v-text-field>
+                <v-col cols="4">
+                  <v-text-field v-model="newForm.date" label="日期" type="date" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
                 </v-col>
-
-                <v-col cols="6">
-                  <v-select
-                    v-model="newForm.type"
-                    :items="['借錢', '還錢']"
-                    label="類型"
-                    variant="outlined"
-                    density="comfortable"
-                  >
-                    <template v-slot:selection="{ item }">
-                      <span :class="item.value === '還錢' ? 'text-success font-weight-bold' : 'text-error font-weight-bold'">
-                        <v-icon size="small" class="mr-1">{{ item.value === '還錢' ? 'mdi-arrow-bottom-left' : 'mdi-arrow-top-right' }}</v-icon>
-                        {{ item.value }}
-                      </span>
-                    </template>
-                  </v-select>
+                <v-col cols="4">
+                  <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" min="1" placeholder="0" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
                 </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-text-field
-                    v-model.number="newForm.amount"
-                    label="金額 (NT$)"
-                    type="number"
-                    min="1"
-                    placeholder="例如：100"
-                    variant="outlined"
-                    density="comfortable"
-                    required
-                  ></v-text-field>
+                <v-col cols="4">
+                  <v-combobox v-model="newForm.note" :items="presetNotes" label="備註" placeholder="選填" variant="outlined" density="comfortable" rounded="lg" hide-details clearable></v-combobox>
                 </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-combobox
-                    v-model="newForm.note"
-                    :items="presetNotes"
-                    label="備註說明（可選取或自由輸入）"
-                    placeholder="例如：午餐、飲料、轉帳"
-                    variant="outlined"
-                    density="comfortable"
-                    clearable
-                  ></v-combobox>
-                </v-col>
-
-                <v-col cols="12" class="pt-1">
-                  <v-btn type="submit" color="primary" block size="large" rounded="lg" prepend-icon="mdi-send" :loading="submitting">
-                    送出紀錄
+                <v-col cols="12" class="mt-3">
+                  <v-btn type="submit" :color="newForm.type === '借錢' ? 'error' : 'success'" block size="large" rounded="lg" :loading="submitting">
+                    新增一筆「{{ newForm.type }}」紀錄
                   </v-btn>
                 </v-col>
               </v-row>
             </v-form>
           </v-card>
 
-          <!-- 區塊 3：歷史紀錄 -->
-          <v-card rounded="xl" variant="outlined" class="pa-5">
-            <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-4">
-              <div class="d-flex align-center ga-2">
-                <v-icon color="primary">mdi-history</v-icon>
-                <span class="text-h6 font-weight-bold">歷史紀錄</span>
-                <v-chip size="small" variant="tonal">{{ historyData.length }} 筆</v-chip>
-              </div>
+          <!-- 歷史明細標題與控制列 -->
+          <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3 px-1">
+            <div class="d-flex align-center ga-2">
+              <span class="text-subtitle-1 font-weight-bold">帳務明細</span>
+              <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">{{ historyData.length }} 筆</v-chip>
+            </div>
 
+            <div class="d-flex align-center ga-1.5">
+              <!-- 檢視切換：卡片式 vs 表格式 -->
+              <v-btn-toggle v-model="viewStyle" mandatory density="compact" rounded="pill" variant="outlined" color="primary">
+                <v-btn value="card" size="x-small" icon="mdi-view-agenda-outline" title="手機卡片檢視"></v-btn>
+                <v-btn value="table" size="x-small" icon="mdi-table" title="精簡表格檢視"></v-btn>
+              </v-btn-toggle>
+
+              <!-- 月份排序 -->
               <v-btn
                 size="small"
                 variant="tonal"
                 rounded="pill"
-                :prepend-icon="monthSortOrder === 'desc' ? 'mdi-sort-calendar-descending' : 'mdi-sort-calendar-ascending'"
+                :prepend-icon="monthSortOrder === 'desc' ? 'mdi-sort-descending' : 'mdi-sort-ascending'"
                 @click="monthSortOrder = monthSortOrder === 'desc' ? 'asc' : 'desc'"
               >
-                {{ monthSortOrder === 'desc' ? '最新月在前' : '最舊月在前' }}
+                {{ monthSortOrder === 'desc' ? '最新' : '最舊' }}
               </v-btn>
             </div>
+          </div>
 
-            <div v-if="groupedMonths.length === 0" class="text-center text-medium-emphasis py-10">
-              尚無歷史紀錄
-            </div>
-
-            <v-expansion-panels v-else v-model="openPanels" multiple variant="accordion">
-              <v-expansion-panel v-for="(group, idx) in groupedMonths" :key="group.monthKey" :value="idx" rounded="lg" class="mb-2 border">
-                <v-expansion-panel-title>
-                  <div class="d-flex align-center justify-space-between w-100 pr-3">
-                    <div class="d-flex align-center ga-2 font-weight-bold">
-                      <v-icon color="primary" size="20">mdi-calendar-month</v-icon>
-                      <span>{{ group.displayTitle }}</span>
-                    </div>
-                    <div class="d-flex align-center ga-3">
-                      <v-chip size="x-small" variant="tonal">{{ group.items.length }} 筆</v-chip>
-                      <span
-                        class="text-body-2 font-weight-bold"
-                        :class="group.subtotal > 0 ? 'text-error' : (group.subtotal < 0 ? 'text-success' : 'text-medium-emphasis')"
-                      >
-                        {{ group.subtotal > 0 ? `+NT$ ${group.subtotal.toLocaleString()}` : (group.subtotal < 0 ? `-NT$ ${Math.abs(group.subtotal).toLocaleString()}` : 'NT$ 0') }}
-                      </span>
-                    </div>
-                  </div>
-                </v-expansion-panel-title>
-
-                <v-expansion-panel-text class="pa-0">
-                  <v-table density="comfortable" hover>
-                    <thead>
-                      <tr>
-                        <th class="cursor-pointer" @click="toggleTableSort('date')">日期 {{ sortIndicator('date') }}</th>
-                        <th class="cursor-pointer" @click="toggleTableSort('type')">類型 {{ sortIndicator('type') }}</th>
-                        <th class="cursor-pointer" @click="toggleTableSort('amount')">金額 {{ sortIndicator('amount') }}</th>
-                        <th class="cursor-pointer" @click="toggleTableSort('note')">備註 {{ sortIndicator('note') }}</th>
-                        <th v-if="isLoggedIn && canEditUI" class="text-center">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr
-                        v-for="item in group.items"
-                        :key="item.uuid"
-                        :class="getRowClass(item.uuid)"
-                      >
-                        <!-- 管理員編輯模式 -->
-                        <template v-if="isLoggedIn && canEditUI">
-                          <td style="min-width: 145px;">
-                            <v-text-field
-                              v-model="item.date"
-                              type="date"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              :disabled="isRowDeleted(item.uuid)"
-                              @update:model-value="markEdited(item)"
-                            ></v-text-field>
-                          </td>
-                          <td style="min-width: 110px;">
-                            <v-select
-                              v-model="item.type"
-                              :items="['借錢', '還錢']"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              :disabled="isRowDeleted(item.uuid)"
-                              @update:model-value="markEdited(item)"
-                            ></v-select>
-                          </td>
-                          <td style="min-width: 120px;">
-                            <v-text-field
-                              v-model.number="item.amount"
-                              type="number"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              :disabled="isRowDeleted(item.uuid)"
-                              @update:model-value="markEdited(item)"
-                            ></v-text-field>
-                          </td>
-                          <td style="min-width: 160px;">
-                            <v-text-field
-                              v-model="item.note"
-                              density="compact"
-                              variant="outlined"
-                              hide-details
-                              :disabled="isRowDeleted(item.uuid)"
-                              @update:model-value="markEdited(item)"
-                            ></v-text-field>
-                          </td>
-                          <td class="text-center">
-                            <v-btn
-                              icon
-                              size="x-small"
-                              variant="tonal"
-                              :color="isRowDeleted(item.uuid) ? 'secondary' : 'error'"
-                              @click="toggleDelete(item.uuid)"
-                            >
-                              <v-icon>{{ isRowDeleted(item.uuid) ? 'mdi-undo' : 'mdi-delete' }}</v-icon>
-                            </v-btn>
-                          </td>
-                        </template>
-
-                        <!-- 一般檢視模式 -->
-                        <template v-else>
-                          <td class="font-weight-medium">{{ item.date }}</td>
-                          <td>
-                            <v-chip size="x-small" label :color="item.type === '還錢' ? 'success' : 'error'" class="font-weight-bold">
-                              {{ item.type }}
-                            </v-chip>
-                          </td>
-                          <td class="font-weight-bold" :class="item.type === '還錢' ? 'text-success' : 'text-error'">
-                            NT$ {{ Number(item.amount).toLocaleString() }}
-                          </td>
-                          <td>{{ item.note || '無' }}</td>
-                        </template>
-                      </tr>
-                    </tbody>
-                  </v-table>
-                </v-expansion-panel-text>
-              </v-expansion-panel>
-            </v-expansion-panels>
+          <!-- 無資料空狀態 -->
+          <v-card v-if="groupedMonths.length === 0" class="modern-card pa-10 text-center" elevation="0">
+            <v-icon size="48" color="medium-emphasis" class="mb-2">mdi-receipt-text-outline</v-icon>
+            <div class="text-body-1 font-weight-medium text-medium-emphasis">目前尚無任何帳務紀錄</div>
           </v-card>
 
-          <!-- 頁尾與主題切換 -->
-          <footer class="text-center mt-8 pb-4">
-            <v-btn-toggle v-model="themePref" mandatory density="compact" rounded="pill" variant="outlined" color="primary" class="mb-3" @update:model-value="saveThemePref">
-              <v-btn value="light" size="small" prepend-icon="mdi-weather-sunny">淺色</v-btn>
-              <v-btn value="dark" size="small" prepend-icon="mdi-weather-night">深色</v-btn>
-              <v-btn value="auto" size="small" prepend-icon="mdi-theme-light-dark">隨系統</v-btn>
-            </v-btn-toggle>
-            <div class="text-caption text-medium-emphasis">
-              Copyright © 2026 帳務管理系統 v8.0 (Vuetify 3 + D1) by Dinher
-            </div>
-          </footer>
+          <!-- 月份分組手風琴 -->
+          <v-expansion-panels v-else v-model="openPanels" multiple variant="accordion">
+            <v-expansion-panel
+              v-for="(group, idx) in groupedMonths"
+              :key="group.monthKey"
+              :value="idx"
+              class="modern-card mb-3 overflow-hidden"
+              elevation="0"
+            >
+              <v-expansion-panel-title class="py-3.5 px-4">
+                <div class="d-flex align-center justify-space-between w-100 pr-2">
+                  <div>
+                    <div class="text-subtitle-2 font-weight-bold">{{ group.displayTitle }}</div>
+                    <div class="text-caption text-medium-emphasis">{{ group.items.length }} 筆交易</div>
+                  </div>
+                  <div
+                    class="text-subtitle-2 font-weight-black tabular-nums"
+                    :class="group.subtotal > 0 ? 'text-error' : (group.subtotal < 0 ? 'text-success' : 'text-medium-emphasis')"
+                  >
+                    {{ group.subtotal > 0 ? `+NT$ ${group.subtotal.toLocaleString()}` : (group.subtotal < 0 ? `-NT$ ${Math.abs(group.subtotal).toLocaleString()}` : 'NT$ 0') }}
+                  </div>
+                </div>
+              </v-expansion-panel-title>
 
+              <v-expansion-panel-text class="pa-0">
+                <v-divider></v-divider>
+
+                <!-- 模式 A：現代化手機 App 卡片清單 (預設) -->
+                <div v-if="viewStyle === 'card'" class="divide-y">
+                  <div
+                    v-for="item in group.items"
+                    :key="item.uuid"
+                    class="px-4 py-3.5 transition-all"
+                    :class="getRowClass(item.uuid)"
+                    style="border-bottom: 1px solid rgba(148, 163, 184, 0.12);"
+                  >
+                    <!-- 一般檢視列 -->
+                    <div class="d-flex align-center justify-space-between ga-3">
+                      <div class="d-flex align-center ga-3 text-truncate">
+                        <v-avatar
+                          size="40"
+                          rounded="xl"
+                          :color="item.type === '還錢' ? 'success' : 'error'"
+                          variant="tonal"
+                        >
+                          <v-icon size="20">
+                            {{ item.type === '還錢' ? 'mdi-arrow-bottom-left' : 'mdi-arrow-top-right' }}
+                          </v-icon>
+                        </v-avatar>
+
+                        <div class="text-truncate">
+                          <div class="text-body-2 font-weight-bold text-truncate">
+                            {{ item.note || (item.type === '還錢' ? '還款紀錄' : '借款紀錄') }}
+                          </div>
+                          <div class="text-caption text-medium-emphasis d-flex align-center ga-1.5">
+                            <span>{{ item.date }}</span>
+                            <span>·</span>
+                            <span :class="item.type === '還錢' ? 'text-success' : 'text-error'">{{ item.type }}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="d-flex align-center ga-2 shrink-0">
+                        <span
+                          class="text-subtitle-2 font-weight-black tabular-nums"
+                          :class="item.type === '還錢' ? 'text-success' : 'text-error'"
+                        >
+                          {{ item.type === '還錢' ? '-' : '+' }}NT$ {{ Number(item.amount).toLocaleString() }}
+                        </span>
+
+                        <!-- 管理員單筆編輯/刪除按鈕 -->
+                        <template v-if="isLoggedIn && canEditUI">
+                          <v-btn
+                            icon
+                            size="x-small"
+                            variant="text"
+                            color="primary"
+                            :disabled="isRowDeleted(item.uuid)"
+                            @click="toggleInlineEditCard(item.uuid)"
+                          >
+                            <v-icon size="17">mdi-pencil</v-icon>
+                          </v-btn>
+                          <v-btn
+                            icon
+                            size="x-small"
+                            variant="text"
+                            :color="isRowDeleted(item.uuid) ? 'secondary' : 'error'"
+                            @click="toggleDelete(item.uuid)"
+                          >
+                            <v-icon size="17">{{ isRowDeleted(item.uuid) ? 'mdi-undo' : 'mdi-delete-outline' }}</v-icon>
+                          </v-btn>
+                        </template>
+                      </div>
+                    </div>
+
+                    <!-- 管理員點擊鉛筆展開的行內編輯表單 -->
+                    <v-expand-transition>
+                      <div v-if="isLoggedIn && canEditUI && expandedEditId === item.uuid && !isRowDeleted(item.uuid)" class="mt-3 pt-3" style="border-top: 1px dashed rgba(148,163,184,0.25);">
+                        <v-row dense>
+                          <v-col cols="6">
+                            <v-text-field v-model="item.date" type="date" label="日期" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-text-field>
+                          </v-col>
+                          <v-col cols="6">
+                            <v-select v-model="item.type" :items="['借錢', '還錢']" label="類型" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-select>
+                          </v-col>
+                          <v-col cols="5">
+                            <v-text-field v-model.number="item.amount" type="number" label="金額" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-text-field>
+                          </v-col>
+                          <v-col cols="7">
+                            <v-text-field v-model="item.note" label="備註" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-text-field>
+                          </v-col>
+                        </v-row>
+                      </div>
+                    </v-expand-transition>
+                  </div>
+                </div>
+
+                <!-- 模式 B：精簡表格檢視 -->
+                <v-table v-else density="comfortable" hover>
+                  <thead>
+                    <tr>
+                      <th class="cursor-pointer" @click="toggleTableSort('date')">日期 {{ sortIndicator('date') }}</th>
+                      <th class="cursor-pointer" @click="toggleTableSort('type')">類型 {{ sortIndicator('type') }}</th>
+                      <th class="cursor-pointer" @click="toggleTableSort('amount')">金額 {{ sortIndicator('amount') }}</th>
+                      <th class="cursor-pointer" @click="toggleTableSort('note')">備註 {{ sortIndicator('note') }}</th>
+                      <th v-if="isLoggedIn && canEditUI" class="text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="item in group.items" :key="item.uuid" :class="getRowClass(item.uuid)">
+                      <template v-if="isLoggedIn && canEditUI">
+                        <td style="min-width: 135px;"><v-text-field v-model="item.date" type="date" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-text-field></td>
+                        <td style="min-width: 100px;"><v-select v-model="item.type" :items="['借錢', '還錢']" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-select></td>
+                        <td style="min-width: 110px;"><v-text-field v-model.number="item.amount" type="number" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-text-field></td>
+                        <td style="min-width: 140px;"><v-text-field v-model="item.note" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-text-field></td>
+                        <td class="text-center">
+                          <v-btn icon size="x-small" variant="tonal" :color="isRowDeleted(item.uuid) ? 'secondary' : 'error'" @click="toggleDelete(item.uuid)">
+                            <v-icon>{{ isRowDeleted(item.uuid) ? 'mdi-undo' : 'mdi-delete' }}</v-icon>
+                          </v-btn>
+                        </td>
+                      </template>
+                      <template v-else>
+                        <td class="text-body-2">{{ item.date }}</td>
+                        <td><v-chip size="x-small" label :color="item.type === '還錢' ? 'success' : 'error'">{{ item.type }}</v-chip></td>
+                        <td class="font-weight-bold tabular-nums" :class="item.type === '還錢' ? 'text-success' : 'text-error'">NT$ {{ Number(item.amount).toLocaleString() }}</td>
+                        <td class="text-body-2">{{ item.note || '-' }}</td>
+                      </template>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+
+          <div class="text-center text-caption text-medium-emphasis mt-6">
+            Copyright © 2026 帳務管理系統 by Dinher
+          </div>
         </v-container>
       </v-main>
 
-      <!-- 對話框 1：管理員密碼驗證 -->
-      <v-dialog v-model="authDialog" max-width="380">
-        <v-card rounded="xl" class="pa-4">
-          <v-card-title class="font-weight-bold">管理員身份驗證</v-card-title>
-          <v-card-text>
+      <!-- 手機版專屬：底部懸浮拇指操作列 (僅在小螢幕顯示) -->
+      <div class="mobile-bottom-dock d-flex d-sm-none align-center justify-space-around">
+        <v-btn variant="text" rounded="pill" size="small" prepend-icon="mdi-chart-bar" @click="openStatisticsModal">
+          統計
+        </v-btn>
+
+        <v-btn
+          v-if="canEditUI"
+          color="primary"
+          variant="elevated"
+          rounded="pill"
+          size="default"
+          prepend-icon="mdi-plus"
+          class="px-5 font-weight-bold"
+          @click="mobileAddSheet = true"
+        >
+          記一筆
+        </v-btn>
+
+        <v-btn variant="text" rounded="pill" size="small" prepend-icon="mdi-share-variant" @click="openDebtCardModal">
+          催帳卡
+        </v-btn>
+      </div>
+
+      <!-- 手機版專屬：底部滑出新增抽屜 (Bottom Sheet) -->
+      <v-bottom-sheet v-model="mobileAddSheet">
+        <v-card class="pa-5" style="border-top-left-radius: 28px; border-top-right-radius: 28px;">
+          <div class="sheet-handle"></div>
+          <div class="d-flex align-center justify-space-between mb-4">
+            <span class="text-h6 font-weight-bold">新增帳務紀錄</span>
+            <v-btn icon size="small" variant="text" @click="mobileAddSheet = false">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </div>
+
+          <v-form @submit.prevent="submitNewRecord">
+            <!-- 大按鈕類型切換 -->
+            <v-btn-toggle v-model="newForm.type" mandatory divided rounded="xl" class="w-100 mb-4" style="height: 46px;">
+              <v-btn value="借錢" class="flex-grow-1 font-weight-bold" :color="newForm.type === '借錢' ? 'error' : undefined">
+                <v-icon start>mdi-arrow-top-right</v-icon> 借錢（增加待還）
+              </v-btn>
+              <v-btn value="還錢" class="flex-grow-1 font-weight-bold" :color="newForm.type === '還錢' ? 'success' : undefined">
+                <v-icon start>mdi-arrow-bottom-left</v-icon> 還錢（減少待還）
+              </v-btn>
+            </v-btn-toggle>
+
+            <v-row dense>
+              <v-col cols="6">
+                <v-text-field v-model="newForm.date" label="日期" type="date" variant="outlined" rounded="xl" density="comfortable" required></v-text-field>
+              </v-col>
+              <v-col cols="6">
+                <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" inputmode="numeric" min="1" placeholder="輸入金額" variant="outlined" rounded="xl" density="comfortable" required></v-text-field>
+              </v-col>
+            </v-row>
+
             <v-text-field
-              v-model="pwdInput"
-              label="請輸入管理員密碼"
-              type="password"
+              v-model="newForm.note"
+              label="備註說明"
+              placeholder="輸入項目或點選下方常用標籤"
               variant="outlined"
-              autofocus
-              @keyup.enter="confirmLogin"
+              rounded="xl"
+              density="comfortable"
+              clearable
+              hide-details
+              class="mb-3"
             ></v-text-field>
+
+            <!-- 常用備註一鍵快選 Chips -->
+            <div v-if="presetNotes.length > 0" class="d-flex flex-wrap ga-1.5 mb-5">
+              <v-chip
+                v-for="tag in presetNotes"
+                :key="tag"
+                size="small"
+                variant="tonal"
+                color="primary"
+                @click="newForm.note = tag"
+              >
+                {{ tag }}
+              </v-chip>
+            </div>
+
+            <v-btn
+              type="submit"
+              :color="newForm.type === '借錢' ? 'error' : 'success'"
+              block
+              size="x-large"
+              rounded="xl"
+              :loading="submitting"
+              class="font-weight-bold"
+            >
+              確認送出
+            </v-btn>
+          </v-form>
+        </v-card>
+      </v-bottom-sheet>
+
+      <!-- 對話框 1：管理員驗證 -->
+      <v-dialog v-model="authDialog" max-width="360">
+        <v-card rounded="xl" class="pa-4 modern-card">
+          <v-card-title class="font-weight-bold">管理員驗證</v-card-title>
+          <v-card-text>
+            <v-text-field v-model="pwdInput" label="輸入管理員密碼" type="password" variant="outlined" rounded="lg" autofocus @keyup.enter="confirmLogin"></v-text-field>
           </v-card-text>
           <v-card-actions>
             <v-spacer></v-spacer>
             <v-btn variant="text" @click="authDialog = false">取消</v-btn>
-            <v-btn color="primary" variant="elevated" :loading="verifyingPwd" @click="confirmLogin">確定</v-btn>
+            <v-btn color="primary" variant="flat" rounded="pill" :loading="verifyingPwd" @click="confirmLogin">登入</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
 
-      <!-- 對話框 2：前台管理員公告編輯 -->
-      <v-dialog v-model="annDialog" max-width="720" scrollable>
-        <v-card rounded="xl">
+      <!-- 對話框 2：公告管理 -->
+      <v-dialog v-model="annDialog" max-width="680" scrollable>
+        <v-card rounded="xl" class="modern-card">
           <v-card-title class="d-flex align-center justify-space-between pa-4">
-            <span>公告事項管理</span>
+            <span class="font-weight-bold">公告管理</span>
             <v-btn color="primary" size="small" rounded="pill" prepend-icon="mdi-plus" @click="localAnnouncements.push({ content: '', type: 'info', hidden: false })">
-              新增公告
+              新增
             </v-btn>
           </v-card-title>
           <v-divider></v-divider>
           <v-card-text class="pa-4" style="max-height: 420px;">
             <div v-if="localAnnouncements.length === 0" class="text-center text-medium-emphasis py-6">目前無公告事項</div>
-            <v-card v-for="(item, idx) in localAnnouncements" :key="idx" variant="tonal" class="pa-3 mb-2" :style="{ opacity: item.hidden ? 0.55 : 1 }">
+            <v-card v-for="(item, idx) in localAnnouncements" :key="idx" variant="tonal" rounded="lg" class="pa-3 mb-2" :style="{ opacity: item.hidden ? 0.55 : 1 }">
               <div class="d-flex align-center ga-2 flex-wrap">
                 <v-text-field v-model="item.content" label="公告內容" density="compact" variant="outlined" hide-details class="flex-grow-1"></v-text-field>
                 <v-select
                   v-model="item.type"
-                  :items="[{ title: '提示(藍)', value: 'info' }, { title: '警告(黃)', value: 'warning' }, { title: '緊急(紅)', value: 'danger' }, { title: '成功(綠)', value: 'success' }]"
+                  :items="[{ title: '提示', value: 'info' }, { title: '警告', value: 'warning' }, { title: '緊急', value: 'danger' }, { title: '成功', value: 'success' }]"
                   density="compact"
                   variant="outlined"
                   hide-details
-                  style="width: 120px;"
+                  style="width: 105px;"
                 ></v-select>
                 <v-btn icon size="small" variant="text" @click="item.hidden = !item.hidden">
                   <v-icon>{{ item.hidden ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
@@ -438,85 +671,59 @@
           <v-card-actions class="pa-4">
             <v-spacer></v-spacer>
             <v-btn variant="text" @click="annDialog = false">取消</v-btn>
-            <v-btn color="primary" variant="elevated" @click="saveAnnouncements">儲存公告</v-btn>
+            <v-btn color="primary" variant="flat" rounded="pill" @click="saveAnnouncements">儲存公告</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
 
-      <!-- 對話框 3：統計圖表 (Chart.js) -->
-      <v-dialog v-model="statsDialog" max-width="760">
-        <v-card rounded="xl" class="pa-4">
-          <v-card-title class="d-flex align-center ga-2 font-weight-bold">
-            <v-icon color="primary">mdi-chart-bar</v-icon>
-            <span>詳細帳務統計圖表</span>
+      <!-- 對話框 3：統計圖表 -->
+      <v-dialog v-model="statsDialog" max-width="720">
+        <v-card rounded="xl" class="pa-4 modern-card">
+          <v-card-title class="d-flex align-center justify-space-between font-weight-bold">
+            <span>帳務統計分析</span>
+            <v-btn icon size="small" variant="text" @click="statsDialog = false"><v-icon>mdi-close</v-icon></v-btn>
           </v-card-title>
-          <v-card-text>
-            <v-row dense class="text-center mb-4">
-              <v-col cols="4">
-                <v-card variant="tonal" color="error" class="pa-3 rounded-lg">
-                  <div class="text-caption">累計借款</div>
-                  <div class="text-subtitle-1 font-weight-bold">NT$ {{ statsSummary.lend.toLocaleString() }}</div>
-                </v-card>
-              </v-col>
-              <v-col cols="4">
-                <v-card variant="tonal" color="success" class="pa-3 rounded-lg">
-                  <div class="text-caption">累計還款</div>
-                  <div class="text-subtitle-1 font-weight-bold">NT$ {{ statsSummary.repay.toLocaleString() }}</div>
-                </v-card>
-              </v-col>
-              <v-col cols="4">
-                <v-card variant="tonal" color="primary" class="pa-3 rounded-lg">
-                  <div class="text-caption">待還餘額</div>
-                  <div class="text-subtitle-1 font-weight-bold">NT$ {{ totalOwed.toLocaleString() }}</div>
-                </v-card>
-              </v-col>
-            </v-row>
-
+          <v-card-text class="px-2 px-sm-4">
             <v-tabs v-model="chartTab" color="primary" align-tabs="center" class="mb-3" @update:model-value="renderActiveChart">
-              <v-tab value="bar">借還統計</v-tab>
-              <v-tab value="doughnut">總額比例</v-tab>
-              <v-tab value="line">待還走勢</v-tab>
+              <v-tab value="bar">借還對比</v-tab>
+              <v-tab value="doughnut">還款比例</v-tab>
+              <v-tab value="line">餘額走勢</v-tab>
             </v-tabs>
 
             <div v-if="chartTab !== 'doughnut'" class="d-flex justify-end mb-2">
-              <v-btn-toggle v-model="chartFreq" mandatory density="compact" color="primary" @update:model-value="renderActiveChart">
-                <v-btn value="day" size="x-small">天</v-btn>
+              <v-btn-toggle v-model="chartFreq" mandatory density="compact" rounded="pill" color="primary" @update:model-value="renderActiveChart">
+                <v-btn value="day" size="x-small">日</v-btn>
                 <v-btn value="week" size="x-small">週</v-btn>
                 <v-btn value="month" size="x-small">月</v-btn>
                 <v-btn value="year" size="x-small">年</v-btn>
               </v-btn-toggle>
             </div>
 
-            <div style="height: 280px; position: relative;">
+            <div style="height: 260px; position: relative;">
               <canvas id="vuetifyChartCanvas"></canvas>
             </div>
           </v-card-text>
-          <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn color="primary" variant="tonal" @click="statsDialog = false">關閉</v-btn>
-          </v-card-actions>
         </v-card>
       </v-dialog>
 
       <!-- 對話框 4：1:1 催帳圖卡 -->
-      <v-dialog v-model="debtCardDialog" max-width="500">
-        <v-card rounded="xl" class="pa-4 text-center">
-          <v-card-title class="font-weight-bold text-error">催帳圖卡與分享</v-card-title>
+      <v-dialog v-model="debtCardDialog" max-width="460">
+        <v-card rounded="xl" class="pa-4 text-center modern-card">
+          <v-card-title class="d-flex align-center justify-space-between font-weight-bold">
+            <span>分享催帳圖卡</span>
+            <v-btn icon size="small" variant="text" @click="debtCardDialog = false"><v-icon>mdi-close</v-icon></v-btn>
+          </v-card-title>
           <v-card-text>
             <img :src="debtCardDataUrl" class="w-100 rounded-xl elevation-4 mb-4" alt="催帳圖卡">
-            <v-btn color="primary" block size="large" rounded="lg" prepend-icon="mdi-content-copy" @click="copyShareUrl">
-              複製專屬帳務網頁連結
+            <v-btn color="primary" block size="large" rounded="pill" prepend-icon="mdi-content-copy" @click="copyShareUrl">
+              複製帳務網頁連結
             </v-btn>
-            <div class="text-caption text-medium-emphasis mt-2">可直接長按或右鍵圖片另存傳送給對方</div>
+            <div class="text-caption text-medium-emphasis mt-2">長按圖片即可儲存或直接傳送給對方</div>
           </v-card-text>
-          <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn variant="text" @click="debtCardDialog = false">關閉</v-btn>
-          </v-card-actions>
         </v-card>
       </v-dialog>
 
-      <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="2200" location="top">
+      <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="2200" location="top" rounded="pill">
         {{ snackbar.text }}
       </v-snackbar>
 
@@ -535,37 +742,51 @@
 
     createApp({
       setup() {
-        const SYSTEM_LOGO_URL = "https://dinhertw.github.io/money/icon.png";
         const urlParams = new URLSearchParams(window.location.search);
         const currentSheetName = urlParams.get('load') || urlParams.get('sheet') || "default";
         const canEditUI = urlParams.get('edit') === '1';
 
-        // 主題控制
+        // 主題系統
         const themePref = ref(localStorage.getItem('user-theme') || 'auto');
         const systemDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches);
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => systemDark.value = e.matches);
         const resolvedTheme = computed(() => themePref.value === 'auto' ? (systemDark.value ? 'dark' : 'light') : themePref.value);
-        function saveThemePref(val) { localStorage.setItem('user-theme', val); }
 
-        // 載入遮罩狀態
+        const themeIcon = computed(() => {
+          if (themePref.value === 'light') return 'mdi-weather-sunny';
+          if (themePref.value === 'dark') return 'mdi-weather-night';
+          return 'mdi-theme-light-dark';
+        });
+        const themeLabel = computed(() => ({ light: '淺色', dark: '深色', auto: '隨系統' }[themePref.value]));
+
+        function cycleTheme() {
+          const order = ['auto', 'light', 'dark'];
+          const next = order[(order.indexOf(themePref.value) + 1) % order.length];
+          themePref.value = next;
+          localStorage.setItem('user-theme', next);
+        }
+
+        // 載入遮罩
         const blockingLoading = ref(true);
-        const loaderProgress = ref(15);
-        const loaderStatus = ref('正在連線至 Cloudflare D1...');
+        const loaderProgress = ref(20);
+        const loaderStatus = ref('連線至雲端資料庫...');
 
-        // 帳務資料狀態
+        // 帳務狀態
         const appTitle = ref('帳務管理系統');
         const totalOwed = ref(0);
         const historyData = ref([]);
         const announcements = ref([]);
         const presetNotes = ref([]);
         const openPanels = ref([0]);
+        const viewStyle = ref('card'); // 預設卡片式，極致手機閱讀體驗
+        const expandedEditId = ref(null);
 
-        // 排序與篩選
+        // 排序
         const monthSortOrder = ref('desc');
         const tableSortKey = ref('date');
         const tableSortOrder = ref('desc');
 
-        // 管理員驗證與批次修改
+        // 管理員驗證與行內編輯
         const adminPassword = ref(localStorage.getItem('admin_pwd') || '');
         const isLoggedIn = computed(() => !!adminPassword.value);
         const authDialog = ref(false);
@@ -574,7 +795,8 @@
         const pendingChanges = reactive(new Map());
         const pendingCount = computed(() => pendingChanges.size);
 
-        // 新增表單
+        // 新增表單與手機底部抽屜
+        const mobileAddSheet = ref(false);
         function getTodayStr() {
           const d = new Date();
           return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -613,7 +835,6 @@
           return { lend, repay };
         });
 
-        // 依月份分組
         const groupedMonths = computed(() => {
           const groups = {};
           historyData.value.forEach(item => {
@@ -659,11 +880,14 @@
           return tableSortOrder.value === 'asc' ? '▲' : '▼';
         }
 
-        // 讀取 D1 資料
+        function toggleInlineEditCard(uuid) {
+          expandedEditId.value = expandedEditId.value === uuid ? null : uuid;
+        }
+
         async function loadData(isInit = false) {
           if (isInit) {
             blockingLoading.value = true;
-            loaderProgress.value = 35;
+            loaderProgress.value = 40;
           }
           try {
             const res = await fetch(`/api/data?sheet=${encodeURIComponent(currentSheetName)}&_t=${Date.now()}`, { cache: 'no-store' });
@@ -681,14 +905,13 @@
             presetNotes.value = data.presetNotes || [];
 
             loaderProgress.value = 100;
-            if (isInit) setTimeout(() => blockingLoading.value = false, 250);
+            if (isInit) setTimeout(() => blockingLoading.value = false, 220);
           } catch (err) {
             blockingLoading.value = false;
             notify(err.message, 'error');
           }
         }
 
-        // 新增紀錄
         async function submitNewRecord() {
           if (!newForm.date || !newForm.amount || newForm.amount <= 0) return;
           submitting.value = true;
@@ -711,7 +934,8 @@
 
             newForm.amount = null;
             newForm.note = '';
-            notify('已成功寫入資料庫！', 'success');
+            mobileAddSheet.value = false;
+            notify('已新增紀錄！', 'success');
             await loadData(false);
           } catch (err) {
             notify(err.message, 'error');
@@ -720,13 +944,13 @@
           }
         }
 
-        // 管理員登入與行內編輯
         function handleAuthAction() {
           if (isLoggedIn.value) {
             adminPassword.value = '';
             localStorage.removeItem('admin_pwd');
             pendingChanges.clear();
-            notify('已登出管理員', 'info');
+            expandedEditId.value = null;
+            notify('已登出管理模式', 'info');
           } else {
             pwdInput.value = '';
             authDialog.value = true;
@@ -748,7 +972,7 @@
             adminPassword.value = pwdInput.value;
             localStorage.setItem('admin_pwd', pwdInput.value);
             authDialog.value = false;
-            notify('已進入管理編輯模式', 'success');
+            notify('已解鎖編輯權限', 'success');
           } catch (err) {
             notify(err.message, 'error');
           } finally {
@@ -766,6 +990,7 @@
             pendingChanges.delete(uuid);
           } else {
             pendingChanges.set(uuid, { action: 'delete' });
+            if (expandedEditId.value === uuid) expandedEditId.value = null;
           }
         }
 
@@ -775,19 +1000,16 @@
 
         function getRowClass(uuid) {
           const act = pendingChanges.get(uuid)?.action;
-          if (act === 'delete') return 'bg-red-lighten-5 text-decoration-line-through opacity-60';
+          if (act === 'delete') return 'bg-red-lighten-5 text-decoration-line-through opacity-50';
           if (act === 'edit') return 'bg-amber-lighten-5';
           return '';
         }
 
         async function batchSyncChanges() {
-          if (pendingChanges.size === 0) {
-            notify('無變更需要儲存', 'info');
-            return;
-          }
+          if (pendingChanges.size === 0) return;
           blockingLoading.value = true;
-          loaderStatus.value = '正在同步變更至 D1...';
-          loaderProgress.value = 50;
+          loaderStatus.value = '同步修改至 D1...';
+          loaderProgress.value = 55;
 
           try {
             const changes = Array.from(pendingChanges.entries()).map(([uuid, c]) => ({
@@ -802,8 +1024,9 @@
             if (data.status !== 'success') throw new Error(data.message);
 
             pendingChanges.clear();
+            expandedEditId.value = null;
             await loadData(false);
-            notify('批次儲存成功！', 'success');
+            notify('變更已全部儲存！', 'success');
           } catch (err) {
             notify(err.message, 'error');
           } finally {
@@ -811,7 +1034,6 @@
           }
         }
 
-        // 前台公告管理
         function openAnnouncementDialog() {
           localAnnouncements.value = JSON.parse(JSON.stringify(announcements.value));
           annDialog.value = true;
@@ -836,7 +1058,7 @@
           }
         }
 
-        // 統計圖表
+        // 圖表渲染
         function getGroupKey(dateStr, mode) {
           if (!dateStr || dateStr.length < 10) return '其他';
           if (mode === 'day') return dateStr;
@@ -871,10 +1093,11 @@
             chartInstance = new Chart(canvas, {
               type: 'doughnut',
               data: {
-                labels: ['累計還款', '剩餘待還'],
+                labels: ['累計已還', '剩餘待還'],
                 datasets: [{
                   data: [statsSummary.value.repay, Math.max(0, totalOwed.value)],
-                  backgroundColor: ['#10b981', '#f43f5e']
+                  backgroundColor: ['#10b981', '#ef4444'],
+                  borderWidth: 0
                 }]
               },
               options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor } } } }
@@ -898,7 +1121,7 @@
               data: {
                 labels,
                 datasets: [
-                  { label: '借錢', data: labels.map(l => map[l].lend), backgroundColor: '#f43f5e', borderRadius: 6 },
+                  { label: '借錢', data: labels.map(l => map[l].lend), backgroundColor: '#ef4444', borderRadius: 6 },
                   { label: '還錢', data: labels.map(l => map[l].repay), backgroundColor: '#10b981', borderRadius: 6 }
                 ]
               },
@@ -920,7 +1143,7 @@
                   borderColor: '#3b82f6',
                   backgroundColor: 'rgba(59, 130, 246, 0.15)',
                   fill: true,
-                  tension: 0.3
+                  tension: 0.35
                 }]
               },
               options: {
@@ -932,8 +1155,8 @@
           }
         }
 
-        // 1:1 催帳圖卡
-        async function openDebtCardModal() {
+        // 催帳圖卡
+        function openDebtCardModal() {
           const fullUrl = `${window.location.origin}/?load=${encodeURIComponent(currentSheetName)}`;
           const canvas = document.createElement('canvas');
           canvas.width = 1080;
@@ -941,12 +1164,12 @@
           const ctx = canvas.getContext('2d');
 
           const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1080);
-          bgGrad.addColorStop(0, '#090d16');
-          bgGrad.addColorStop(1, '#1e1b4b');
+          bgGrad.addColorStop(0, '#0f172a');
+          bgGrad.addColorStop(1, '#1e3a8a');
           ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, 1080, 1080);
 
-          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.14)';
           ctx.lineWidth = 3;
           ctx.strokeRect(60, 60, 960, 960);
 
@@ -955,35 +1178,35 @@
           ctx.textAlign = 'left';
           ctx.fillText(appTitle.value, 110, 155);
 
-          ctx.fillStyle = '#f87171';
+          ctx.fillStyle = '#fca5a5';
           ctx.font = 'bold 28px system-ui, sans-serif';
           ctx.textAlign = 'right';
-          ctx.fillText('帳務催繳通知', 970, 155);
+          ctx.fillText('帳務明細通知', 970, 155);
 
-          ctx.fillStyle = '#94a3b8';
+          ctx.fillStyle = '#93c5fd';
           ctx.font = '600 36px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('目前待還總金額', 540, 320);
 
-          ctx.fillStyle = '#f87171';
-          ctx.font = 'bold 104px system-ui, sans-serif';
-          ctx.fillText(`NT$ ${totalOwed.value.toLocaleString()}`, 540, 455);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 108px system-ui, sans-serif';
+          ctx.fillText(`NT$ ${totalOwed.value.toLocaleString()}`, 540, 460);
 
-          ctx.fillStyle = '#e2e8f0';
+          ctx.fillStyle = '#cbd5e1';
           ctx.font = '500 32px system-ui, sans-serif';
-          ctx.fillText(`結算日期：${getTodayStr()}`, 540, 545);
+          ctx.fillText(`結算日期：${getTodayStr()}`, 540, 550);
 
-          ctx.fillStyle = '#38bdf8';
+          ctx.fillStyle = '#60a5fa';
           ctx.font = '600 26px system-ui, sans-serif';
-          ctx.fillText('查看帳務明細連結：', 540, 690);
+          ctx.fillText('線上即時核對網址：', 540, 695);
 
           ctx.fillStyle = '#f1f5f9';
           ctx.font = '500 26px system-ui, sans-serif';
-          ctx.fillText(fullUrl, 540, 745, 860);
+          ctx.fillText(fullUrl, 540, 748, 860);
 
-          ctx.fillStyle = '#cbd5e1';
+          ctx.fillStyle = '#e2e8f0';
           ctx.font = '500 30px system-ui, sans-serif';
-          ctx.fillText('請撥空核對帳務並盡快結清，感謝您的配合！', 540, 865);
+          ctx.fillText('請撥空核對帳務明細，感謝您的配合！', 540, 865);
 
           debtCardDataUrl.value = canvas.toDataURL('image/png');
           debtCardDialog.value = true;
@@ -991,7 +1214,7 @@
 
         function copyShareUrl() {
           const fullUrl = `${window.location.origin}/?load=${encodeURIComponent(currentSheetName)}`;
-          navigator.clipboard.writeText(fullUrl).then(() => notify('已複製專屬帳務網頁連結！', 'success'));
+          navigator.clipboard.writeText(fullUrl).then(() => notify('已複製帳務連結！', 'success'));
         }
 
         onMounted(() => {
@@ -999,13 +1222,14 @@
         });
 
         return {
-          canEditUI, themePref, resolvedTheme, saveThemePref,
+          canEditUI, resolvedTheme, themeIcon, themeLabel, cycleTheme,
           blockingLoading, loaderProgress, loaderStatus,
           appTitle, totalOwed, historyData, visibleAnnouncements, presetNotes,
-          openPanels, monthSortOrder, groupedMonths, toggleTableSort, sortIndicator,
+          openPanels, viewStyle, monthSortOrder, groupedMonths, toggleTableSort, sortIndicator,
+          expandedEditId, toggleInlineEditCard,
           isLoggedIn, authDialog, pwdInput, verifyingPwd, handleAuthAction, confirmLogin,
           pendingCount, markEdited, toggleDelete, isRowDeleted, getRowClass, batchSyncChanges,
-          newForm, submitting, submitNewRecord,
+          mobileAddSheet, newForm, submitting, submitNewRecord,
           annDialog, localAnnouncements, openAnnouncementDialog, saveAnnouncements,
           statsDialog, statsSummary, chartTab, chartFreq, openStatisticsModal, renderActiveChart,
           debtCardDialog, debtCardDataUrl, openDebtCardModal, copyShareUrl,
