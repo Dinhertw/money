@@ -1,564 +1,711 @@
 <!DOCTYPE html>
-<html lang="zh-TW" class="dark">
+<html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>D1 資料庫控制後台</title>
   <link rel="icon" type="image/png" href="https://dinhertw.github.io/money/icon.png">
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
-            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Material Design Icons & Vuetify 3 -->
+  <link href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/vuetify@3.7.4/dist/vuetify.min.css" rel="stylesheet">
 
-  <!-- Lucide Icons & SweetAlert2 -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- Jspreadsheet CE v4 & Jsuites -->
+  <link rel="stylesheet" href="https://bossanova.uk/jspreadsheet/v4/jexcel.css" type="text/css" />
+  <link rel="stylesheet" href="https://jsuites.net/v4/jsuites.css" type="text/css" />
 
   <style>
-    html.dark input[type="date"]::-webkit-calendar-picker-indicator {
-      filter: invert(0.85);
-      cursor: pointer;
+    body {
+      font-family: 'Roboto', system-ui, -apple-system, sans-serif;
     }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+
+    /* Jspreadsheet CE 容器與深色主題適配 */
+    #spreadsheetWrapper {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .jexcel_container {
+      width: 100% !important;
+      font-family: 'Roboto', system-ui, sans-serif !important;
+      font-size: 13px !important;
+    }
+    .jexcel > thead > tr > td {
+      font-weight: 600 !important;
+      padding: 10px 8px !important;
+    }
+    .jexcel > tbody > tr > td {
+      padding: 8px 10px !important;
+    }
+
+    /* Vuetify Dark Theme 下的 Jspreadsheet 色彩覆寫 */
+    .v-theme--dark .jexcel > thead > tr > td {
+      background-color: #1e2229 !important;
+      color: #cbd5e1 !important;
+      border-color: #2e3440 !important;
+    }
+    .v-theme--dark .jexcel > tbody > tr > td {
+      background-color: #16191f !important;
+      color: #f1f5f9 !important;
+      border-color: #282d37 !important;
+    }
+    .v-theme--dark .jexcel > tbody > tr > td.jexcel_label {
+      background-color: #1e2229 !important;
+      color: #94a3b8 !important;
+    }
+    .v-theme--dark .jexcel > tbody > tr:hover > td {
+      background-color: #1f242d !important;
+    }
+    .v-theme--dark .jexcel > tbody > tr > td.highlight {
+      background-color: rgba(59, 130, 246, 0.15) !important;
+    }
+    .v-theme--dark .jexcel > tbody > tr > td > input,
+    .v-theme--dark .jexcel > tbody > tr > td > select,
+    .v-theme--dark .jdropdown-container {
+      background-color: #252a34 !important;
+      color: #ffffff !important;
+    }
+    .v-theme--dark .jcontextmenu {
+      background-color: #1e2229 !important;
+      border-color: #333a48 !important;
+      color: #f1f5f9 !important;
+    }
+    .v-theme--dark .jcontextmenu > div:hover {
+      background-color: #2b3240 !important;
+    }
+    .readonly-cell {
+      opacity: 0.65;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-[#0f1115] dark:text-slate-100 min-h-screen flex flex-col antialiased">
-
-  <!-- 登入驗證畫面 -->
-  <div id="loginScreen" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-[#181b20] border border-slate-200 dark:border-zinc-800 p-7 shadow-2xl">
-      <div class="w-12 h-12 rounded-xl bg-blue-600/15 text-blue-500 flex items-center justify-center mb-4">
-        <i data-lucide="database" class="w-6 h-6"></i>
-      </div>
-      <h1 class="text-xl font-bold mb-1">D1 資料控制後台</h1>
-      <p class="text-xs text-slate-500 dark:text-zinc-400 mb-5">請輸入後台管理密碼（預設 0000）</p>
+<body>
+  <div id="app">
+    <v-app :theme="themeMode">
       
-      <form id="loginForm" class="space-y-4">
-        <input type="password" id="masterKeyInput" required placeholder="輸入管理密碼..." class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:outline-none focus:border-blue-500">
-        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition">
-          進入後台
-        </button>
-      </form>
-    </div>
+      <!-- 登入驗證對話框 -->
+      <v-dialog v-model="loginDialog" persistent max-width="400">
+        <v-card rounded="xl" class="pa-4">
+          <v-card-title class="d-flex align-center ga-2 text-h6 font-weight-bold">
+            <v-avatar color="primary" variant="tonal" rounded="lg">
+              <v-icon>mdi-database-lock</v-icon>
+            </v-avatar>
+            D1 資料控制後台
+          </v-card-title>
+          <v-card-subtitle class="mt-1">請輸入最高管理員密碼（預設 0000）</v-card-subtitle>
+          <v-card-text class="pt-4">
+            <v-form @submit.prevent="handleLogin">
+              <v-text-field
+                v-model="masterKeyInput"
+                label="管理密碼"
+                type="password"
+                variant="outlined"
+                density="comfortable"
+                prepend-inner-icon="mdi-key-variant"
+                autofocus
+                :error-messages="loginError"
+              ></v-text-field>
+              <v-btn type="submit" color="primary" block size="large" rounded="lg" :loading="loggingIn" class="mt-2">
+                進入後台
+              </v-btn>
+            </v-form>
+          </v-card-text>
+        </v-card>
+      </v-dialog>
+
+      <!-- 頂部導覽列 -->
+      <v-app-bar flat border>
+        <v-container class="d-flex align-center justify-space-between py-0" style="max-width: 1320px;">
+          <div class="d-flex align-center ga-3 flex-wrap">
+            <div class="d-flex align-center ga-2 text-primary font-weight-bold text-h6">
+              <v-icon>mdi-table-edit</v-icon>
+              <span>資料控制後台</span>
+            </div>
+
+            <v-select
+              v-model="currentSheet"
+              :items="ledgers"
+              item-title="displayLabel"
+              item-value="sheet_name"
+              label="選擇帳本"
+              density="compact"
+              variant="outlined"
+              hide-details
+              style="min-width: 220px;"
+              @update:model-value="loadAdminData"
+            ></v-select>
+
+            <v-btn variant="tonal" color="primary" size="small" prepend-icon="mdi-folder-cog" @click="ledgerDialog = true">
+              帳本管理
+            </v-btn>
+
+            <v-btn variant="tonal" color="amber-darken-2" size="small" prepend-icon="mdi-bullhorn" @click="announcementDialog = true">
+              公告管理 ({{ announcements.length }})
+            </v-btn>
+
+            <v-btn variant="text" size="small" prepend-icon="mdi-open-in-new" :href="`/?load=${encodeURIComponent(currentSheet)}&edit=1`" target="_blank">
+              開啟前台
+            </v-btn>
+          </div>
+
+          <div class="d-flex align-center ga-2">
+            <v-btn icon variant="text" size="small" @click="toggleTheme" title="切換深淺色主題">
+              <v-icon>{{ themeMode === 'dark' ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
+            </v-btn>
+            <v-btn icon variant="text" size="small" color="error" @click="logout" title="登出">
+              <v-icon>mdi-logout</v-icon>
+            </v-btn>
+          </div>
+        </v-container>
+      </v-app-bar>
+
+      <!-- 主工作區 -->
+      <v-main>
+        <v-container style="max-width: 1320px;" class="py-6">
+          
+          <!-- 工具列與統計資訊 -->
+          <v-card variant="outlined" rounded="xl" class="mb-4 pa-4">
+            <div class="d-flex align-center justify-space-between flex-wrap ga-3">
+              <div class="d-flex align-center ga-4 flex-wrap">
+                <v-chip color="primary" variant="tonal" label>
+                  <v-icon start>mdi-format-list-numbered</v-icon>
+                  總筆數：{{ summary.count }} 筆
+                </v-chip>
+                <v-chip :color="summary.balance > 0 ? 'error' : 'success'" variant="tonal" label>
+                  <v-icon start>mdi-cash-multiple</v-icon>
+                  待還總額：NT$ {{ summary.balance.toLocaleString() }}
+                </v-chip>
+                <span class="text-caption text-medium-emphasis">
+                  提示：雙擊儲存格可直接編輯，支援 Ctrl+C / Ctrl+V 貼上，右鍵可插入或刪除列
+                </span>
+              </div>
+
+              <div class="d-flex align-center ga-2">
+                <v-btn variant="tonal" prepend-icon="mdi-plus" @click="insertRow">
+                  新增一列
+                </v-btn>
+                <v-btn variant="outlined" prepend-icon="mdi-refresh" :loading="loading" @click="loadAdminData">
+                  重新載入
+                </v-btn>
+                <v-btn color="success" prepend-icon="mdi-content-save-check" :loading="saving" @click="saveSpreadsheet">
+                  儲存試算表變更
+                </v-btn>
+              </div>
+            </div>
+          </v-card>
+
+          <!-- Jspreadsheet CE 試算表卡片 -->
+          <v-card variant="outlined" rounded="xl" class="overflow-hidden">
+            <v-progress-linear v-if="loading" indeterminate color="primary"></v-progress-linear>
+            <div id="spreadsheetWrapper">
+              <div id="spreadsheet"></div>
+            </div>
+          </v-card>
+
+        </v-container>
+      </v-main>
+
+      <!-- 對話框 1：公告管理 -->
+      <v-dialog v-model="announcementDialog" max-width="760" scrollable>
+        <v-card rounded="xl">
+          <v-card-title class="d-flex align-center justify-space-between pa-4">
+            <div class="d-flex align-center ga-2">
+              <v-icon color="amber-darken-2">mdi-bullhorn</v-icon>
+              <span>公告管理（帳本：{{ currentSheet }}）</span>
+            </div>
+            <v-btn color="primary" size="small" prepend-icon="mdi-plus" rounded="pill" @click="addAnnouncement">
+              新增公告
+            </v-btn>
+          </v-card-title>
+          <v-divider></v-divider>
+
+          <v-card-text class="pa-4" style="max-height: 460px;">
+            <div v-if="announcements.length === 0" class="text-center text-medium-emphasis py-8">
+              目前此帳本無任何公告事項，點擊右上角「新增公告」建立。
+            </div>
+
+            <v-card
+              v-for="(ann, idx) in announcements"
+              :key="idx"
+              variant="tonal"
+              rounded="lg"
+              class="mb-3 pa-3"
+              :style="{ opacity: ann.hidden ? 0.55 : 1 }"
+            >
+              <div class="d-flex align-center ga-2 flex-wrap">
+                <v-text-field
+                  v-model="ann.content"
+                  label="公告內容"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  class="flex-grow-1"
+                  style="min-width: 240px;"
+                ></v-text-field>
+
+                <v-select
+                  v-model="ann.type"
+                  :items="annTypes"
+                  item-title="label"
+                  item-value="value"
+                  label="類型"
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                  style="width: 130px;"
+                ></v-select>
+
+                <v-btn
+                  icon
+                  size="small"
+                  variant="text"
+                  :color="ann.hidden ? 'grey' : 'primary'"
+                  :title="ann.hidden ? '目前隱藏（點擊顯示）' : '目前顯示（點擊隱藏）'"
+                  @click="ann.hidden = !ann.hidden"
+                >
+                  <v-icon>{{ ann.hidden ? 'mdi-eye-off' : 'mdi-eye' }}</v-icon>
+                </v-btn>
+
+                <v-btn icon size="small" variant="text" :disabled="idx === 0" @click="moveAnnouncement(idx, -1)" title="上移">
+                  <v-icon>mdi-chevron-up</v-icon>
+                </v-btn>
+                <v-btn icon size="small" variant="text" :disabled="idx === announcements.length - 1" @click="moveAnnouncement(idx, 1)" title="下移">
+                  <v-icon>mdi-chevron-down</v-icon>
+                </v-btn>
+
+                <v-btn icon size="small" variant="text" color="error" @click="announcements.splice(idx, 1)" title="刪除">
+                  <v-icon>mdi-delete</v-icon>
+                </v-btn>
+              </div>
+            </v-card>
+          </v-card-text>
+
+          <v-divider></v-divider>
+          <v-card-actions class="pa-4">
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="announcementDialog = false">取消</v-btn>
+            <v-btn color="primary" variant="elevated" :loading="savingAnn" @click="saveAnnouncements">儲存公告變更</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- 對話框 2：帳本（使用者）管理 -->
+      <v-dialog v-model="ledgerDialog" max-width="620" scrollable>
+        <v-card rounded="xl">
+          <v-card-title class="d-flex align-center ga-2 pa-4">
+            <v-icon color="primary">mdi-folder-cog</v-icon>
+            <span>帳本（使用者）管理</span>
+          </v-card-title>
+          <v-divider></v-divider>
+
+          <v-card-text class="pa-4">
+            <v-card variant="tonal" rounded="lg" class="pa-4 mb-4">
+              <div class="text-subtitle-2 font-weight-bold mb-3">新增或修改帳本</div>
+              <v-row dense>
+                <v-col cols="12" sm="4">
+                  <v-text-field v-model="ledgerForm.sheet_name" label="帳本代號 (如 ming)" density="compact" variant="outlined" hide-details></v-text-field>
+                </v-col>
+                <v-col cols="12" sm="4">
+                  <v-text-field v-model="ledgerForm.title" label="前台標題" density="compact" variant="outlined" hide-details></v-text-field>
+                </v-col>
+                <v-col cols="12" sm="4">
+                  <v-text-field v-model="ledgerForm.password" label="前台管理密碼" density="compact" variant="outlined" hide-details></v-text-field>
+                </v-col>
+              </v-row>
+              <v-btn color="primary" block size="small" class="mt-3" :loading="savingLedger" @click="upsertLedger">
+                儲存帳本設定
+              </v-btn>
+            </v-card>
+
+            <div class="text-subtitle-2 mb-2">現有帳本列表：</div>
+            <v-list lines="two" border rounded="lg">
+              <v-list-item v-for="l in ledgers" :key="l.sheet_name" :title="l.title" :subtitle="`代號: ${l.sheet_name} ｜ 密碼: ${l.password}`">
+                <template v-slot:append>
+                  <v-btn size="x-small" variant="tonal" color="primary" class="mr-2" @click="editLedgerItem(l)">編輯</v-btn>
+                  <v-btn size="x-small" variant="tonal" color="error" @click="deleteLedgerItem(l.sheet_name)">刪除</v-btn>
+                </template>
+              </v-list-item>
+            </v-list>
+          </v-card-text>
+
+          <v-divider></v-divider>
+          <v-card-actions class="pa-3">
+            <v-spacer></v-spacer>
+            <v-btn variant="text" @click="ledgerDialog = false">關閉</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- 全域提示訊息 Snackbar -->
+      <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="2500" location="top">
+        {{ snackbar.text }}
+      </v-snackbar>
+
+    </v-app>
   </div>
 
-  <!-- 頂部控制列 -->
-  <header class="sticky top-0 z-30 bg-white/80 dark:bg-[#16191e]/85 backdrop-blur-md border-b border-slate-200 dark:border-zinc-800">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      
-      <!-- 左側：標題與帳本選擇器 -->
-      <div class="flex items-center gap-3 flex-wrap">
-        <div class="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-400">
-          <i data-lucide="table-properties" class="w-5 h-5"></i>
-          <span>資料控制後台</span>
-        </div>
+  <!-- Vue 3 & Vuetify 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.7.4/dist/vuetify.min.js"></script>
 
-        <span class="text-slate-300 dark:text-zinc-700">|</span>
-
-        <div class="flex items-center gap-2">
-          <label for="ledgerSelect" class="text-xs text-slate-500 dark:text-zinc-400">目前帳本：</label>
-          <select id="ledgerSelect" onchange="switchLedger(this.value)" class="px-3 py-1.5 text-sm font-medium rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 focus:outline-none focus:border-blue-500">
-            <option value="">載入中...</option>
-          </select>
-
-          <button type="button" onclick="openLedgerManagerModal()" title="新增或管理帳本（使用者）" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 hover:border-blue-500 transition">
-            <i data-lucide="folder-cog" class="w-3.5 h-3.5 text-blue-500"></i>
-            <span>帳本管理</span>
-          </button>
-
-          <a id="openFrontendLink" href="/" target="_blank" title="開啟前台檢視" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-zinc-700 hover:border-blue-500 transition">
-            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-            <span>前台</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- 右側：操作按鈕 -->
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="addNewRow()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 dark:bg-zinc-700 hover:bg-slate-700 dark:hover:bg-zinc-600 text-white transition">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span>新增一列</span>
-        </button>
-
-        <button type="button" id="saveAllBtn" onclick="saveAllChanges()" class="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
-          <i data-lucide="save" class="w-4 h-4"></i>
-          <span>儲存變更</span>
-          <span id="changeCountBadge" class="hidden px-1.5 py-0.2 bg-white text-emerald-700 rounded-full font-bold">0</span>
-        </button>
-
-        <button type="button" onclick="loadTableData()" title="重新整理" class="p-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
-          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-        </button>
-
-        <button type="button" onclick="logout()" title="登出後台" class="p-1.5 rounded-lg border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition">
-          <i data-lucide="log-out" class="w-4 h-4"></i>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- 主內容區：資料表格 -->
-  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-grow">
-    
-    <!-- 狀態統計列 -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 text-xs text-slate-500 dark:text-zinc-400">
-      <div class="flex items-center gap-4">
-        <span>總筆數：<strong id="statCount" class="text-slate-800 dark:text-slate-200">0</strong> 筆</span>
-        <span>待還總額：<strong id="statBalance" class="text-blue-500 font-bold">NT$ 0</strong></span>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-blue-500/30 border border-blue-500"></span> 新增列
-        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-500/30 border border-amber-500 ml-2"></span> 已修改
-        <span class="inline-block w-2.5 h-2.5 rounded-sm bg-rose-500/30 border border-rose-500 ml-2"></span> 標記刪除
-      </div>
-    </div>
-
-    <!-- 表格卡片 -->
-    <div class="rounded-2xl bg-white dark:bg-[#181b20] border border-slate-200 dark:border-zinc-800 shadow-sm overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse whitespace-nowrap">
-          <thead>
-            <tr class="border-b border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900/60 text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wider">
-              <th class="py-3 px-4 w-32">ID</th>
-              <th class="py-3 px-4 w-40">日期</th>
-              <th class="py-3 px-4 w-32">類型</th>
-              <th class="py-3 px-4 w-36">金額</th>
-              <th class="py-3 px-4 min-w-[220px]">備註</th>
-              <th class="py-3 px-4 w-44">更新時間</th>
-              <th class="py-3 px-4 w-20 text-center">操作</th>
-            </tr>
-          </thead>
-          <tbody id="dataTableBody" class="divide-y divide-slate-100 dark:divide-zinc-800/80 text-sm">
-            <tr>
-              <td colspan="7" class="py-12 text-center text-slate-400">載入資料中...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </main>
+  <!-- Jspreadsheet CE v4 & Jsuites -->
+  <script src="https://jsuites.net/v4/jsuites.js"></script>
+  <script src="https://bossanova.uk/jspreadsheet/v4/jexcel.js"></script>
 
   <script>
-    let masterKey = localStorage.getItem('d1_admin_key') || '';
-    let ledgersList = [];
-    let currentSheet = new URLSearchParams(window.location.search).get('sheet') || '';
-    let tableRows = []; // { id, date, type, amount, note, updated_at, _status: 'normal'|'new'|'edited'|'deleted' }
+    const { createApp, ref, reactive, onMounted } = Vue;
+    const { createVuetify } = Vuetify;
 
-    function refreshIcons() {
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function getTodayStr() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
-
-    function genId() {
-      return Math.random().toString(36).substring(2, 10);
-    }
-
-    // ==========================================
-    // API 呼叫封裝
-    // ==========================================
-    async function adminFetch(url, options = {}) {
-      const res = await fetch(url, {
-        ...options,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Key': masterKey,
-          ...(options.headers || {})
-        }
-      });
-      const data = await res.json();
-      if (res.status === 401) {
-        logout();
-        throw new Error('驗證失效，請重新輸入後台密碼');
-      }
-      return data;
-    }
-
-    // ==========================================
-    // 登入與登出
-    // ==========================================
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const inputKey = document.getElementById('masterKeyInput').value.trim();
-      if (!inputKey) return;
-
-      masterKey = inputKey;
-      try {
-        const res = await adminFetch('/api/admin', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'login' })
-        });
-        if (res.status === 'success') {
-          localStorage.setItem('d1_admin_key', masterKey);
-          document.getElementById('loginScreen').classList.add('hidden');
-          loadTableData();
-        }
-      } catch (err) {
-        Swal.fire({ icon: 'error', title: '登入失敗', text: err.message, background: '#181b20', color: '#f1f5f9' });
+    const vuetify = createVuetify({
+      theme: {
+        defaultTheme: localStorage.getItem('vuetify-theme') || 'dark',
       }
     });
 
-    function logout() {
-      masterKey = '';
-      localStorage.removeItem('d1_admin_key');
-      document.getElementById('loginScreen').classList.remove('hidden');
-      document.getElementById('masterKeyInput').value = '';
-    }
+    createApp({
+      setup() {
+        const themeMode = ref(localStorage.getItem('vuetify-theme') || 'dark');
+        const masterKey = ref(localStorage.getItem('d1_admin_key') || '');
+        const masterKeyInput = ref('');
+        const loginDialog = ref(!masterKey.value);
+        const loggingIn = ref(false);
+        const loginError = ref('');
 
-    // ==========================================
-    // 載入與渲染表格資料
-    // ==========================================
-    async function loadTableData() {
-      try {
-        const query = currentSheet ? `?sheet=${encodeURIComponent(currentSheet)}` : '';
-        const res = await adminFetch(`/api/admin${query}`);
-        if (res.status !== 'success') throw new Error(res.message);
+        const loading = ref(false);
+        const saving = ref(false);
+        const ledgers = ref([]);
+        const currentSheet = ref(new URLSearchParams(window.location.search).get('sheet') || '');
+        const summary = reactive({ count: 0, balance: 0 });
 
-        ledgersList = res.ledgers || [];
-        currentSheet = res.activeSheet;
+        // 公告管理狀態
+        const announcementDialog = ref(false);
+        const announcements = ref([]);
+        const savingAnn = ref(false);
+        const annTypes = [
+          { label: '提示 (藍)', value: 'info' },
+          { label: '警告 (黃)', value: 'warning' },
+          { label: '緊急 (紅)', value: 'danger' },
+          { label: '成功 (綠)', value: 'success' },
+        ];
 
-        // 更新網址與前台連結
-        const url = new URL(window.location);
-        url.searchParams.set('sheet', currentSheet);
-        window.history.replaceState({}, '', url);
-        document.getElementById('openFrontendLink').href = `/?load=${encodeURIComponent(currentSheet)}&edit=1`;
+        // 帳本管理狀態
+        const ledgerDialog = ref(false);
+        const savingLedger = ref(false);
+        const ledgerForm = reactive({ sheet_name: '', title: '', password: '' });
 
-        // 渲染帳本下拉選單
-        const select = document.getElementById('ledgerSelect');
-        if (ledgersList.length === 0) {
-          select.innerHTML = `<option value="default">尚無帳本 (請點右側帳本管理建立)</option>`;
-        } else {
-          select.innerHTML = ledgersList.map(l =>
-            `<option value="${l.sheet_name}" ${l.sheet_name === currentSheet ? 'selected' : ''}>${l.title} (${l.sheet_name})</option>`
-          ).join('');
+        const snackbar = reactive({ show: false, text: '', color: 'success' });
+        let jsheetInstance = null;
+
+        function notify(text, color = 'success') {
+          snackbar.text = text;
+          snackbar.color = color;
+          snackbar.show = true;
         }
 
-        // 初始化表格資料
-        tableRows = (res.records || []).map(r => ({
-          ...r,
-          _status: 'normal'
-        }));
-
-        renderTable();
-      } catch (err) {
-        Swal.fire({ icon: 'error', title: '讀取失敗', text: err.message, background: '#181b20', color: '#f1f5f9' });
-      }
-    }
-
-    function switchLedger(sheetName) {
-      if (hasUnsavedChanges()) {
-        if (!confirm('目前有尚未儲存的修改，確定要切換帳本嗎？')) {
-          document.getElementById('ledgerSelect').value = currentSheet;
-          return;
+        function toggleTheme() {
+          themeMode.value = themeMode.value === 'dark' ? 'light' : 'dark';
+          localStorage.setItem('vuetify-theme', themeMode.value);
         }
-      }
-      currentSheet = sheetName;
-      loadTableData();
-    }
 
-    function renderTable() {
-      const tbody = document.getElementById('dataTableBody');
-      updateStatsAndBadge();
+        function genId() {
+          return Math.random().toString(36).substring(2, 10);
+        }
 
-      if (tableRows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-12 text-center text-slate-400">此帳本目前無資料，點擊右上角「新增一列」開始建立。</td></tr>`;
-        return;
-      }
+        function getTodayStr() {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
 
-      tbody.innerHTML = tableRows.map((row, idx) => {
-        const isDeleted = row._status === 'deleted';
-        const isNew = row._status === 'new';
-        const isEdited = row._status === 'edited';
+        async function adminFetch(url, options = {}) {
+          const res = await fetch(url, {
+            ...options,
+            cache: 'no-store',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Admin-Key': masterKey.value,
+              ...(options.headers || {})
+            }
+          });
+          const data = await res.json();
+          if (res.status === 401) {
+            logout();
+            throw new Error('管理密碼錯誤或已失效');
+          }
+          return data;
+        }
 
-        let rowClass = 'hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition';
-        if (isNew) rowClass = 'bg-blue-500/10';
-        else if (isEdited) rowClass = 'bg-amber-500/10';
-        else if (isDeleted) rowClass = 'bg-rose-500/10 opacity-55 line-through';
+        async function handleLogin() {
+          if (!masterKeyInput.value.trim()) return;
+          loggingIn.value = true;
+          loginError.value = '';
+          masterKey.value = masterKeyInput.value.trim();
 
-        const typeColor = row.type === '還錢' ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
+          try {
+            const res = await adminFetch('/api/admin', {
+              method: 'POST',
+              body: JSON.stringify({ action: 'login' })
+            });
+            if (res.status === 'success') {
+              localStorage.setItem('d1_admin_key', masterKey.value);
+              loginDialog.value = false;
+              await loadAdminData();
+            }
+          } catch (err) {
+            loginError.value = err.message;
+          } finally {
+            loggingIn.value = false;
+          }
+        }
 
-        return `
-          <tr class="${rowClass}">
-            <!-- ID -->
-            <td class="py-2.5 px-4 font-mono text-xs text-slate-400 select-all">
-              ${row.id}
-              ${isNew ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] bg-blue-600 text-white rounded">NEW</span>' : ''}
-            </td>
+        function logout() {
+          masterKey.value = '';
+          localStorage.removeItem('d1_admin_key');
+          loginDialog.value = true;
+        }
 
-            <!-- 日期 -->
-            <td class="py-2 px-4">
-              <input type="date" value="${row.date || ''}" ${isDeleted ? 'disabled' : ''}
-                onchange="updateCell(${idx}, 'date', this.value)"
-                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
-            </td>
+        function recalculateSummary() {
+          if (!jsheetInstance) return;
+          const data = jsheetInstance.getData();
+          let count = 0;
+          let balance = 0;
+          data.forEach(row => {
+            const date = row[1];
+            const type = row[2];
+            const amt = Number(row[3]) || 0;
+            const note = row[4];
+            if (!date && amt === 0 && !note) return;
+            count++;
+            balance += (type === '還錢' ? -amt : amt);
+          });
+          summary.count = count;
+          summary.balance = balance;
+        }
 
-            <!-- 類型 -->
-            <td class="py-2 px-4">
-              <select ${isDeleted ? 'disabled' : ''}
-                onchange="updateCell(${idx}, 'type', this.value)"
-                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none ${typeColor}">
-                <option value="借錢" class="text-rose-500 font-bold" ${row.type === '借錢' ? 'selected' : ''}>借錢</option>
-                <option value="還錢" class="text-emerald-500 font-bold" ${row.type === '還錢' ? 'selected' : ''}>還錢</option>
-              </select>
-            </td>
+        function initSpreadsheet(records) {
+          const el = document.getElementById('spreadsheet');
+          if (jsheetInstance) {
+            jspreadsheet.destroy(el);
+            jsheetInstance = null;
+          }
 
-            <!-- 金額 -->
-            <td class="py-2 px-4">
-              <input type="number" min="0" value="${row.amount}" ${isDeleted ? 'disabled' : ''}
-                onchange="updateCell(${idx}, 'amount', this.value)"
-                class="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
-            </td>
+          const rowsData = records.map(r => [
+            r.id,
+            r.date,
+            r.type,
+            Number(r.amount) || 0,
+            r.note || '',
+            r.updated_at || ''
+          ]);
 
-            <!-- 備註 -->
-            <td class="py-2 px-4">
-              <input type="text" value="${row.note || ''}" placeholder="輸入備註..." ${isDeleted ? 'disabled' : ''}
-                onchange="updateCell(${idx}, 'note', this.value)"
-                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 focus:border-blue-500 focus:outline-none">
-            </td>
+          // 若無資料則預放一列空白範本
+          if (rowsData.length === 0) {
+            rowsData.push([genId(), getTodayStr(), '借錢', 0, '', '尚未儲存']);
+          }
 
-            <!-- 更新時間 -->
-            <td class="py-2.5 px-4 font-mono text-xs text-slate-400">
-              ${row.updated_at || '-'}
-            </td>
+          jsheetInstance = jspreadsheet(el, {
+            data: rowsData,
+            columns: [
+              { type: 'text', title: 'ID', width: 110, readOnly: true },
+              { type: 'calendar', title: '日期', width: 140, options: { format: 'YYYY-MM-DD' } },
+              { type: 'dropdown', title: '類型', width: 110, source: ['借錢', '還錢'] },
+              { type: 'numeric', title: '金額', width: 130, mask: '#,##0', decimal: '.' },
+              { type: 'text', title: '備註', width: 320 },
+              { type: 'text', title: '更新時間', width: 180, readOnly: true }
+            ],
+            minDimensions: [6, 1],
+            columnSorting: true,
+            allowInsertColumn: false,
+            allowDeleteColumn: false,
+            allowRenameColumn: false,
+            onchange: () => recalculateSummary(),
+            oninsertrow: (instance, rowNumber) => {
+              // 自動為新插入的列填入 ID 與今日日期
+              instance.setValueFromCoords(0, rowNumber, genId(), true);
+              instance.setValueFromCoords(1, rowNumber, getTodayStr(), true);
+              instance.setValueFromCoords(2, rowNumber, '借錢', true);
+              instance.setValueFromCoords(3, rowNumber, 0, true);
+              instance.setValueFromCoords(5, rowNumber, '尚未儲存', true);
+              recalculateSummary();
+            },
+            ondeleterow: () => recalculateSummary(),
+            updateTable: (instance, cell, col, row, val, label, cellName) => {
+              if (col === 0 || col === 5) {
+                cell.classList.add('readonly-cell');
+              }
+              if (col === 2) {
+                cell.style.fontWeight = '700';
+                cell.style.color = val === '還錢' ? '#10b981' : '#f43f5e';
+              }
+            }
+          });
 
-            <!-- 操作 -->
-            <td class="py-2 px-4 text-center">
-              <button type="button" onclick="toggleDeleteRow(${idx})" title="${isDeleted ? '復原' : '刪除'}"
-                class="p-1.5 rounded-lg border transition ${isDeleted ? 'border-slate-500 text-slate-400 hover:bg-zinc-800' : 'border-rose-500/40 text-rose-500 hover:bg-rose-500/15'}">
-                <i data-lucide="${isDeleted ? 'rotate-ccw' : 'trash-2'}" class="w-3.5 h-3.5"></i>
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
+          recalculateSummary();
+        }
 
-      refreshIcons();
-    }
+        function insertRow() {
+          if (!jsheetInstance) return;
+          jsheetInstance.insertRow(1, 0, true); // 在最上方插入一列
+        }
 
-    // ==========================================
-    // 表格行內操作 (新增 / 修改 / 刪除)
-    // ==========================================
-    function addNewRow() {
-      tableRows.unshift({
-        id: genId(),
-        date: getTodayStr(),
-        type: '借錢',
-        amount: 0,
-        note: '',
-        updated_at: '尚未儲存',
-        _status: 'new'
-      });
-      renderTable();
-    }
+        async function loadAdminData() {
+          loading.value = true;
+          try {
+            const q = currentSheet.value ? `?sheet=${encodeURIComponent(currentSheet.value)}&_t=${Date.now()}` : `?_t=${Date.now()}`;
+            const res = await adminFetch(`/api/admin${q}`);
+            if (res.status !== 'success') throw new Error(res.message);
 
-    function updateCell(idx, field, val) {
-      const row = tableRows[idx];
-      if (!row) return;
-      row[field] = field === 'amount' ? (Number(val) || 0) : val;
-      if (row._status === 'normal') {
-        row._status = 'edited';
-      }
-      renderTable();
-    }
+            ledgers.value = (res.ledgers || []).map(l => ({
+              ...l,
+              displayLabel: `${l.title} (${l.sheet_name})`
+            }));
+            currentSheet.value = res.activeSheet;
+            announcements.value = res.announcements || [];
 
-    function toggleDeleteRow(idx) {
-      const row = tableRows[idx];
-      if (!row) return;
+            const url = new URL(window.location);
+            url.searchParams.set('sheet', currentSheet.value);
+            window.history.replaceState({}, '', url);
 
-      if (row._status === 'new') {
-        // 尚未寫入資料庫的新列直接移除
-        tableRows.splice(idx, 1);
-      } else if (row._status === 'deleted') {
-        row._status = 'edited';
-      } else {
-        row._status = 'deleted';
-      }
-      renderTable();
-    }
+            initSpreadsheet(res.records || []);
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            loading.value = false;
+          }
+        }
 
-    function hasUnsavedChanges() {
-      return tableRows.some(r => r._status !== 'normal');
-    }
+        async function saveSpreadsheet() {
+          if (!jsheetInstance) return;
+          saving.value = true;
+          try {
+            const rawData = jsheetInstance.getData();
+            const rows = rawData.map(r => ({
+              id: r[0],
+              date: r[1],
+              type: r[2],
+              amount: Number(String(r[3]).replace(/,/g, '')) || 0,
+              note: r[4]
+            }));
 
-    function updateStatsAndBadge() {
-      const activeRows = tableRows.filter(r => r._status !== 'deleted');
-      let balance = 0;
-      activeRows.forEach(r => {
-        const amt = Number(r.amount) || 0;
-        balance += r.type === '還錢' ? -amt : amt;
-      });
+            const res = await adminFetch('/api/admin', {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'syncSheet',
+                sheet_name: currentSheet.value,
+                rows
+              })
+            });
 
-      document.getElementById('statCount').innerText = activeRows.length;
-      document.getElementById('statBalance').innerText = `NT$ ${balance.toLocaleString()}`;
+            if (res.status !== 'success') throw new Error(res.message);
+            notify('試算表變更已成功儲存至 D1！', 'success');
+            await loadAdminData();
+          } catch (err) {
+            notify(`儲存失敗：${err.message}`, 'error');
+          } finally {
+            saving.value = false;
+          }
+        }
 
-      const changedCount = tableRows.filter(r => r._status !== 'normal').length;
-      const badge = document.getElementById('changeCountBadge');
-      if (changedCount > 0) {
-        badge.innerText = changedCount;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
-    }
+        // 公告管理操作
+        function addAnnouncement() {
+          announcements.value.push({ content: '', type: 'info', hidden: false });
+        }
 
-    // ==========================================
-    // 批次儲存變更至 D1
-    // ==========================================
-    async function saveAllChanges() {
-      const creates = tableRows.filter(r => r._status === 'new');
-      const updates = tableRows.filter(r => r._status === 'edited');
-      const deletes = tableRows.filter(r => r._status === 'deleted').map(r => r.id);
+        function moveAnnouncement(idx, dir) {
+          const target = idx + dir;
+          if (target < 0 || target >= announcements.value.length) return;
+          const temp = announcements.value[idx];
+          announcements.value[idx] = announcements.value[target];
+          announcements.value[target] = temp;
+        }
 
-      if (creates.length === 0 && updates.length === 0 && deletes.length === 0) {
-        Swal.fire({ icon: 'info', title: '目前沒有任何變更', timer: 1100, showConfirmButton: false, background: '#181b20', color: '#f1f5f9' });
-        return;
-      }
+        async function saveAnnouncements() {
+          savingAnn.value = true;
+          try {
+            const res = await adminFetch('/api/admin', {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'updateAnnouncements',
+                sheet_name: currentSheet.value,
+                announcements: announcements.value
+              })
+            });
+            if (res.status !== 'success') throw new Error(res.message);
+            announcementDialog.value = false;
+            notify('公告已更新！', 'success');
+            await loadAdminData();
+          } catch (err) {
+            notify(`公告儲存失敗：${err.message}`, 'error');
+          } finally {
+            savingAnn.value = false;
+          }
+        }
 
-      const btn = document.getElementById('saveAllBtn');
-      btn.disabled = true;
+        // 帳本管理操作
+        function editLedgerItem(l) {
+          ledgerForm.sheet_name = l.sheet_name;
+          ledgerForm.title = l.title;
+          ledgerForm.password = l.password;
+        }
 
-      try {
-        const res = await adminFetch('/api/admin', {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'saveTable',
-            sheet_name: currentSheet,
-            creates,
-            updates,
-            deletes
-          })
+        async function upsertLedger() {
+          if (!ledgerForm.sheet_name || !ledgerForm.password) {
+            notify('請填寫帳本代號與密碼', 'warning');
+            return;
+          }
+          savingLedger.value = true;
+          try {
+            const res = await adminFetch('/api/admin', {
+              method: 'POST',
+              body: JSON.stringify({ action: 'upsertLedger', ...ledgerForm })
+            });
+            if (res.status !== 'success') throw new Error(res.message);
+            currentSheet.value = ledgerForm.sheet_name;
+            ledgerForm.sheet_name = '';
+            ledgerForm.title = '';
+            ledgerForm.password = '';
+            notify('帳本已儲存', 'success');
+            await loadAdminData();
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            savingLedger.value = false;
+          }
+        }
+
+        async function deleteLedgerItem(sheet_name) {
+          if (!confirm(`確定要刪除帳本「${sheet_name}」及其所有明細嗎？`)) return;
+          try {
+            const res = await adminFetch('/api/admin', {
+              method: 'POST',
+              body: JSON.stringify({ action: 'deleteLedger', sheet_name })
+            });
+            if (res.status !== 'success') throw new Error(res.message);
+            if (currentSheet.value === sheet_name) currentSheet.value = '';
+            notify('帳本已刪除', 'info');
+            await loadAdminData();
+          } catch (err) {
+            notify(err.message, 'error');
+          }
+        }
+
+        onMounted(() => {
+          if (masterKey.value) {
+            loadAdminData();
+          }
         });
 
-        if (res.status !== 'success') throw new Error(res.message);
-
-        Swal.fire({ icon: 'success', title: '已成功寫入 D1！', timer: 1200, showConfirmButton: false, background: '#181b20', color: '#f1f5f9' });
-        await loadTableData();
-      } catch (err) {
-        Swal.fire({ icon: 'error', title: '儲存失敗', text: err.message, background: '#181b20', color: '#f1f5f9' });
-      } finally {
-        btn.disabled = false;
+        return {
+          themeMode, toggleTheme,
+          loginDialog, masterKeyInput, loggingIn, loginError, handleLogin, logout,
+          loading, saving, ledgers, currentSheet, summary,
+          loadAdminData, insertRow, saveSpreadsheet,
+          announcementDialog, announcements, savingAnn, annTypes,
+          addAnnouncement, moveAnnouncement, saveAnnouncements,
+          ledgerDialog, savingLedger, ledgerForm, editLedgerItem, upsertLedger, deleteLedgerItem,
+          snackbar
+        };
       }
-    }
-
-    // ==========================================
-    // 帳本 (使用者) 管理彈窗
-    // ==========================================
-    async function openLedgerManagerModal() {
-      const listHtml = ledgersList.map(l => `
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 mb-2 text-left">
-          <div>
-            <div class="font-bold text-sm text-white">${l.title}</div>
-            <div class="text-xs text-zinc-400 font-mono">代號: ${l.sheet_name} ｜ 前台密碼: ${l.password}</div>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="fillLedgerForm('${l.sheet_name}', '${l.title.replace(/'/g, "\\'")}', '${l.password.replace(/'/g, "\\'")}')" class="px-2.5 py-1 text-xs rounded-lg bg-blue-600/20 text-blue-400 hover:bg-blue-600/30">編輯</button>
-            <button type="button" onclick="deleteLedger('${l.sheet_name}')" class="px-2.5 py-1 text-xs rounded-lg bg-rose-600/20 text-rose-400 hover:bg-rose-600/30">刪除</button>
-          </div>
-        </div>
-      `).join('') || '<div class="text-xs text-zinc-500 py-3">尚無任何帳本</div>';
-
-      await Swal.fire({
-        title: '帳本（使用者）管理',
-        width: '560px',
-        background: '#181b20',
-        color: '#f1f5f9',
-        html: `
-          <div class="text-left space-y-3 mb-4 p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800">
-            <div class="text-xs font-semibold text-blue-400">新增 / 修改帳本</div>
-            <div class="grid grid-cols-3 gap-2">
-              <input type="text" id="swalSheetName" placeholder="代號 (如: ming)" class="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-700 text-white">
-              <input type="text" id="swalSheetTitle" placeholder="標題 (如: 阿明帳本)" class="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-700 text-white">
-              <input type="text" id="swalSheetPwd" placeholder="前台密碼 (如: 1234)" class="px-2.5 py-1.5 text-xs rounded-lg bg-zinc-950 border border-zinc-700 text-white">
-            </div>
-            <button type="button" onclick="submitUpsertLedger()" class="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">儲存帳本設定</button>
-          </div>
-          <div class="text-left text-xs text-zinc-400 mb-1.5">現有帳本列表：</div>
-          <div class="max-h-56 overflow-y-auto">${listHtml}</div>
-        `,
-        showConfirmButton: false,
-        showCancelButton: true,
-        cancelButtonText: '關閉'
-      });
-    }
-
-    window.fillLedgerForm = (name, title, pwd) => {
-      document.getElementById('swalSheetName').value = name;
-      document.getElementById('swalSheetTitle').value = title;
-      document.getElementById('swalSheetPwd').value = pwd;
-    };
-
-    window.submitUpsertLedger = async () => {
-      const sheet_name = document.getElementById('swalSheetName').value.trim();
-      const title = document.getElementById('swalSheetTitle').value.trim();
-      const password = document.getElementById('swalSheetPwd').value.trim();
-
-      if (!sheet_name || !password) {
-        Swal.showValidationMessage('請填寫帳本代號與密碼');
-        return;
-      }
-
-      try {
-        const res = await adminFetch('/api/admin', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'upsertLedger', sheet_name, title, password })
-        });
-        if (res.status !== 'success') throw new Error(res.message);
-
-        currentSheet = sheet_name;
-        Swal.close();
-        await loadTableData();
-        Swal.fire({ icon: 'success', title: '帳本已儲存', timer: 1100, showConfirmButton: false, background: '#181b20', color: '#f1f5f9' });
-      } catch (err) {
-        Swal.showValidationMessage(err.message);
-      }
-    };
-
-    window.deleteLedger = async (sheet_name) => {
-      if (!confirm(`確定要刪除帳本「${sheet_name}」嗎？該帳本底下的所有紀錄也會一併永久刪除！`)) return;
-
-      try {
-        const res = await adminFetch('/api/admin', {
-          method: 'POST',
-          body: JSON.stringify({ action: 'deleteLedger', sheet_name })
-        });
-        if (res.status !== 'success') throw new Error(res.message);
-
-        if (currentSheet === sheet_name) currentSheet = '';
-        Swal.close();
-        await loadTableData();
-      } catch (err) {
-        Swal.showValidationMessage(err.message);
-      }
-    };
-
-    // ==========================================
-    // 初始化
-    // ==========================================
-    window.addEventListener('DOMContentLoaded', () => {
-      refreshIcons();
-      if (masterKey) {
-        document.getElementById('loginScreen').classList.add('hidden');
-        loadTableData();
-      }
-    });
+    }).use(vuetify).mount('#app');
   </script>
 </body>
 </html>
