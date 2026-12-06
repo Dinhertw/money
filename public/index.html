@@ -102,6 +102,32 @@
       border: 1px solid rgba(255, 255, 255, 0.07) !important;
     }
 
+    /* 表格樣式 */
+    .clean-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    .clean-table th, .clean-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .clean-table th {
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0.7;
+      user-select: none;
+    }
+    .clean-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .v-theme--light .clean-table tbody tr:hover {
+      background-color: rgba(15, 23, 42, 0.025);
+    }
+    .v-theme--dark .clean-table tbody tr:hover {
+      background-color: rgba(255, 255, 255, 0.03);
+    }
+
     /* 手機底部懸浮操作列 */
     .mobile-bottom-dock {
       position: fixed;
@@ -127,7 +153,6 @@
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
 
-    /* 抽屜頂部拖曳指示條 */
     .sheet-handle {
       width: 38px;
       height: 4px;
@@ -141,6 +166,9 @@
     }
     .cursor-pointer {
       cursor: pointer;
+    }
+    .whitespace-nowrap {
+      white-space: nowrap;
     }
   </style>
 </head>
@@ -336,10 +364,9 @@
             </div>
 
             <div class="d-flex align-center ga-1.5">
-              <!-- 檢視切換：卡片式 vs 表格式 (明確綁定 value 與點擊事件) -->
+              <!-- 檢視切換：卡片式 vs 表格式 -->
               <v-btn-toggle
-                :model-value="viewStyle"
-                @update:model-value="val => { if (val) viewStyle = val; }"
+                v-model="viewStyle"
                 mandatory
                 density="compact"
                 rounded="pill"
@@ -399,10 +426,10 @@
                 <!-- 模式 A：現代化手機 App 卡片清單 -->
                 <div v-if="viewStyle === 'card'">
                   <div
-                    v-for="item in group.items"
-                    :key="item.uuid"
+                    v-for="row in group.items"
+                    :key="row.uuid"
                     class="px-4 py-3.5 transition-all"
-                    :class="getRowClass(item.uuid)"
+                    :class="getRowClass(row.uuid)"
                     style="border-bottom: 1px solid rgba(148, 163, 184, 0.12);"
                   >
                     <div class="d-flex align-center justify-space-between ga-3">
@@ -410,22 +437,22 @@
                         <v-avatar
                           size="40"
                           rounded="xl"
-                          :color="item.type === '還錢' ? 'success' : 'error'"
+                          :color="row.type === '還錢' ? 'success' : 'error'"
                           variant="tonal"
                         >
                           <v-icon size="20">
-                            {{ item.type === '還錢' ? 'mdi-arrow-bottom-left' : 'mdi-arrow-top-right' }}
+                            {{ row.type === '還錢' ? 'mdi-arrow-bottom-left' : 'mdi-arrow-top-right' }}
                           </v-icon>
                         </v-avatar>
 
                         <div class="text-truncate">
                           <div class="text-body-2 font-weight-bold text-truncate">
-                            {{ item.note || (item.type === '還錢' ? '還款紀錄' : '借款紀錄') }}
+                            {{ row.note || (row.type === '還錢' ? '還款紀錄' : '借款紀錄') }}
                           </div>
                           <div class="text-caption text-medium-emphasis d-flex align-center ga-1.5">
-                            <span>{{ item.date }}</span>
+                            <span>{{ row.date }}</span>
                             <span>·</span>
-                            <span :class="item.type === '還錢' ? 'text-success' : 'text-error'">{{ item.type }}</span>
+                            <span :class="row.type === '還錢' ? 'text-success' : 'text-error'">{{ row.type }}</span>
                           </div>
                         </div>
                       </div>
@@ -433,9 +460,9 @@
                       <div class="d-flex align-center ga-2 shrink-0">
                         <span
                           class="text-subtitle-2 font-weight-black tabular-nums"
-                          :class="item.type === '還錢' ? 'text-success' : 'text-error'"
+                          :class="row.type === '還錢' ? 'text-success' : 'text-error'"
                         >
-                          {{ item.type === '還錢' ? '-' : '+' }}NT$ {{ Number(item.amount).toLocaleString() }}
+                          {{ row.type === '還錢' ? '-' : '+' }}NT$ {{ Number(row.amount).toLocaleString() }}
                         </span>
 
                         <template v-if="isLoggedIn && canEditUI">
@@ -444,8 +471,8 @@
                             size="x-small"
                             variant="text"
                             color="primary"
-                            :disabled="isRowDeleted(item.uuid)"
-                            @click="toggleInlineEditCard(item.uuid)"
+                            :disabled="isRowDeleted(row.uuid)"
+                            @click="toggleInlineEditCard(row.uuid)"
                           >
                             <v-icon size="17">mdi-pencil</v-icon>
                           </v-btn>
@@ -453,29 +480,29 @@
                             icon
                             size="x-small"
                             variant="text"
-                            :color="isRowDeleted(item.uuid) ? 'secondary' : 'error'"
-                            @click="toggleDelete(item.uuid)"
+                            :color="isRowDeleted(row.uuid) ? 'secondary' : 'error'"
+                            @click="toggleDelete(row.uuid)"
                           >
-                            <v-icon size="17">{{ isRowDeleted(item.uuid) ? 'mdi-undo' : 'mdi-delete-outline' }}</v-icon>
+                            <v-icon size="17">{{ isRowDeleted(row.uuid) ? 'mdi-undo' : 'mdi-delete-outline' }}</v-icon>
                           </v-btn>
                         </template>
                       </div>
                     </div>
 
                     <v-expand-transition>
-                      <div v-if="isLoggedIn && canEditUI && expandedEditId === item.uuid && !isRowDeleted(item.uuid)" class="mt-3 pt-3" style="border-top: 1px dashed rgba(148,163,184,0.25);">
+                      <div v-if="isLoggedIn && canEditUI && expandedEditId === row.uuid && !isRowDeleted(row.uuid)" class="mt-3 pt-3" style="border-top: 1px dashed rgba(148,163,184,0.25);">
                         <v-row dense>
                           <v-col cols="6">
-                            <v-text-field v-model="item.date" type="date" label="日期" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-text-field>
+                            <v-text-field v-model="row.date" type="date" label="日期" density="compact" variant="outlined" hide-details @update:model-value="markEdited(row)"></v-text-field>
                           </v-col>
                           <v-col cols="6">
-                            <v-select v-model="item.type" :items="['借錢', '還錢']" label="類型" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-select>
+                            <v-select v-model="row.type" :items="['借錢', '還錢']" label="類型" density="compact" variant="outlined" hide-details @update:model-value="markEdited(row)"></v-select>
                           </v-col>
                           <v-col cols="5">
-                            <v-text-field v-model.number="item.amount" type="number" label="金額" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-text-field>
+                            <v-text-field v-model.number="row.amount" type="number" label="金額" density="compact" variant="outlined" hide-details @update:model-value="markEdited(row)"></v-text-field>
                           </v-col>
                           <v-col cols="7">
-                            <v-text-field v-model="item.note" label="備註" density="compact" variant="outlined" hide-details @update:model-value="markEdited(item)"></v-text-field>
+                            <v-text-field v-model="row.note" label="備註" density="compact" variant="outlined" hide-details @update:model-value="markEdited(row)"></v-text-field>
                           </v-col>
                         </v-row>
                       </div>
@@ -483,9 +510,9 @@
                   </div>
                 </div>
 
-                <!-- 模式 B：精簡表格檢視 -->
-                <div v-else-if="viewStyle === 'table'" class="overflow-x-auto">
-                  <v-table density="comfortable" hover>
+                <!-- 模式 B：精簡表格檢視 (使用乾淨原生 table 避免 VTable slot 變數遮蔽) -->
+                <div v-else class="overflow-x-auto">
+                  <table class="clean-table">
                     <thead>
                       <tr>
                         <th class="cursor-pointer whitespace-nowrap" @click="toggleTableSort('date')">日期 {{ sortIndicator('date') }}</th>
@@ -496,42 +523,42 @@
                       </tr>
                     </thead>
                     <tbody>
-                      <tr v-for="item in group.items" :key="item.uuid" :class="getRowClass(item.uuid)">
+                      <tr v-for="row in group.items" :key="row.uuid" :class="getRowClass(row.uuid)">
                         <template v-if="isLoggedIn && canEditUI">
-                          <td style="min-width: 135px;"><v-text-field v-model="item.date" type="date" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-text-field></td>
-                          <td style="min-width: 100px;"><v-select v-model="item.type" :items="['借錢', '還錢']" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-select></td>
-                          <td style="min-width: 110px;"><v-text-field v-model.number="item.amount" type="number" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-text-field></td>
-                          <td style="min-width: 140px;"><v-text-field v-model="item.note" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(item.uuid)" @update:model-value="markEdited(item)"></v-text-field></td>
+                          <td style="min-width: 140px;"><v-text-field v-model="row.date" type="date" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-text-field></td>
+                          <td style="min-width: 105px;"><v-select v-model="row.type" :items="['借錢', '還錢']" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-select></td>
+                          <td style="min-width: 115px;"><v-text-field v-model.number="row.amount" type="number" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-text-field></td>
+                          <td style="min-width: 150px;"><v-text-field v-model="row.note" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-text-field></td>
                           <td class="text-center">
-                            <v-btn icon size="x-small" variant="tonal" :color="isRowDeleted(item.uuid) ? 'secondary' : 'error'" @click="toggleDelete(item.uuid)">
-                              <v-icon>{{ isRowDeleted(item.uuid) ? 'mdi-undo' : 'mdi-delete' }}</v-icon>
+                            <v-btn icon size="x-small" variant="tonal" :color="isRowDeleted(row.uuid) ? 'secondary' : 'error'" @click="toggleDelete(row.uuid)">
+                              <v-icon>{{ isRowDeleted(row.uuid) ? 'mdi-undo' : 'mdi-delete' }}</v-icon>
                             </v-btn>
                           </td>
                         </template>
                         <template v-else>
-                          <td class="text-body-2 whitespace-nowrap">{{ item.date }}</td>
+                          <td class="text-body-2 whitespace-nowrap">{{ row.date }}</td>
                           <td class="whitespace-nowrap">
-                            <v-chip size="x-small" label :color="item.type === '還錢' ? 'success' : 'error'" class="font-weight-bold">
-                              {{ item.type }}
+                            <v-chip size="x-small" label :color="row.type === '還錢' ? 'success' : 'error'" class="font-weight-bold">
+                              {{ row.type }}
                             </v-chip>
                           </td>
-                          <td class="font-weight-bold tabular-nums whitespace-nowrap" :class="item.type === '還錢' ? 'text-success' : 'text-error'">
-                            NT$ {{ Number(item.amount).toLocaleString() }}
+                          <td class="font-weight-bold tabular-nums whitespace-nowrap" :class="row.type === '還錢' ? 'text-success' : 'text-error'">
+                            NT$ {{ Number(row.amount).toLocaleString() }}
                           </td>
-                          <td class="text-body-2">{{ item.note || '-' }}</td>
+                          <td class="text-body-2">{{ row.note || '-' }}</td>
                         </template>
                       </tr>
                     </tbody>
-                  </v-table>
+                  </table>
                 </div>
               </v-expansion-panel-text>
             </v-expansion-panel>
           </v-expansion-panels>
 
-          <!-- 頁尾與深淺色主題切換器（移回原本的頁尾位置） -->
+          <!-- 頁尾與深淺色主題切換器 -->
           <footer class="text-center mt-8 pb-6">
             <v-btn-toggle
-              :model-value="themePref"
+              v-model="themePref"
               @update:model-value="val => { if (val) saveThemePref(val); }"
               mandatory
               density="compact"
@@ -721,7 +748,6 @@
           </v-card-title>
 
           <v-card-text class="px-2 px-sm-4 pt-2">
-            <!-- 4 項關鍵指標 KPI 卡片 -->
             <v-row dense class="mb-4">
               <v-col cols="6" sm="3">
                 <v-card variant="tonal" color="error" rounded="lg" class="pa-3 text-center">
@@ -749,7 +775,6 @@
               </v-col>
             </v-row>
 
-            <!-- 分頁切換 -->
             <v-tabs v-model="chartTab" color="primary" align-tabs="center" class="mb-3" @update:model-value="renderActiveChart">
               <v-tab value="bar">借還對比</v-tab>
               <v-tab value="line">餘額走勢</v-tab>
@@ -757,12 +782,11 @@
               <v-tab value="category">備註分類</v-tab>
             </v-tabs>
 
-            <!-- 時間維度控制 (僅在 bar 與 line 顯示) -->
             <div v-if="chartTab === 'bar' || chartTab === 'line'" class="d-flex justify-space-between align-center flex-wrap ga-2 mb-3">
               <span class="text-caption text-medium-emphasis">統計時間顆粒度：</span>
               <v-btn-toggle
-                :model-value="chartFreq"
-                @update:model-value="val => { if (val) { chartFreq = val; renderActiveChart(); } }"
+                v-model="chartFreq"
+                @update:model-value="val => { if (val) renderActiveChart(); }"
                 mandatory
                 density="compact"
                 rounded="pill"
@@ -775,12 +799,11 @@
               </v-btn-toggle>
             </div>
 
-            <!-- 備註分類篩選 (僅在 category 顯示) -->
             <div v-if="chartTab === 'category'" class="d-flex justify-space-between align-center flex-wrap ga-2 mb-3">
               <span class="text-caption text-medium-emphasis">篩選統計類型：</span>
               <v-btn-toggle
-                :model-value="categoryTypeFilter"
-                @update:model-value="val => { if (val) { categoryTypeFilter = val; renderActiveChart(); } }"
+                v-model="categoryTypeFilter"
+                @update:model-value="val => { if (val) renderActiveChart(); }"
                 mandatory
                 density="compact"
                 rounded="pill"
@@ -791,7 +814,6 @@
               </v-btn-toggle>
             </div>
 
-            <!-- Chart.js 畫布容器 -->
             <div style="height: 290px; position: relative;">
               <canvas id="vuetifyChartCanvas"></canvas>
             </div>
@@ -839,7 +861,7 @@
         const currentSheetName = urlParams.get('load') || urlParams.get('sheet') || "default";
         const canEditUI = urlParams.get('edit') === '1';
 
-        // 主題系統（移回頁尾）
+        // 主題系統
         const themePref = ref(localStorage.getItem('user-theme') || 'auto');
         const systemDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches);
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => systemDark.value = e.matches);
