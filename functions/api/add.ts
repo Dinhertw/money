@@ -1,4 +1,4 @@
-import { Env, jsonResponse, onRequestOptions } from "./_utils";
+import { Env, jsonResponse, onRequestOptions, verifyAdmin } from "./_utils";
 
 export { onRequestOptions };
 
@@ -6,18 +6,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   try {
     const body: any = await request.json();
     const sheetName = body.sheet || "default";
-    const { uuid, date, type, amount, note } = body;
+    const { password, uuid, date, type, amount, note } = body;
 
     if (!uuid || !date || !type || Number(amount) <= 0) {
-      return jsonResponse({ status: "error", message: "欄位資料不完整" });
+      return jsonResponse({ status: "error", message: "欄位資料不完整" }, 400);
     }
 
-    const ledger = await env.DB.prepare(
-      "SELECT sheet_name FROM ledgers WHERE sheet_name = ?"
-    ).bind(sheetName).first();
-
-    if (!ledger) {
-      return jsonResponse({ status: "error", message: "帳本不存在" });
+    const auth = await verifyAdmin(env.DB, sheetName, password);
+    if (!auth.ok) {
+      return jsonResponse({ status: "error", message: auth.message }, 401);
     }
 
     await env.DB.prepare(
