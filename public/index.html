@@ -28,78 +28,103 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       display: flex;
       align-items: center;
       justify-content: center;
       transition: opacity 0.3s ease;
     }
-    .overlay-light { background-color: rgba(248, 250, 252, 0.85); }
-    .overlay-dark { background-color: rgba(12, 14, 18, 0.85); }
+    .overlay-light { background-color: rgba(244, 246, 251, 0.86); }
+    .overlay-dark { background-color: rgba(11, 13, 18, 0.86); }
 
     /* 毛玻璃頂部導覽列 */
     .glass-app-bar {
-      backdrop-filter: blur(16px) saturate(180%) !important;
-      -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+      backdrop-filter: blur(18px) saturate(180%) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
     }
     .v-theme--light .glass-app-bar {
-      background-color: rgba(255, 255, 255, 0.78) !important;
+      background-color: rgba(255, 255, 255, 0.8) !important;
       border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+      box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.05) !important;
     }
     .v-theme--dark .glass-app-bar {
-      background-color: rgba(18, 20, 26, 0.78) !important;
+      background-color: rgba(18, 20, 27, 0.8) !important;
       border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+      box-shadow: 0 4px 24px -6px rgba(0, 0, 0, 0.45) !important;
     }
 
-    /* 現代化漸層餘額卡片 */
+    /* 現代化多層次光影 Hero 餘額卡片 */
     .hero-card {
       position: relative;
       overflow: hidden;
-      border-radius: 26px !important;
+      border-radius: 28px !important;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
     .v-theme--light .hero-card {
-      background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%) !important;
+      background: linear-gradient(135deg, #1e40af 0%, #2563eb 52%, #3b82f6 100%) !important;
       color: #ffffff !important;
-      box-shadow: 0 14px 32px -8px rgba(37, 99, 235, 0.38) !important;
+      box-shadow:
+        0 20px 38px -12px rgba(37, 99, 235, 0.42),
+        0 6px 16px -4px rgba(30, 64, 175, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
     }
     .v-theme--dark .hero-card {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
-      border: 1px solid rgba(255, 255, 255, 0.1) !important;
-      box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.5) !important;
+      background: linear-gradient(135deg, #172554 0%, #1e293b 55%, #0f172a 100%) !important;
+      border: 1px solid rgba(96, 165, 250, 0.18) !important;
+      box-shadow:
+        0 22px 44px -12px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+    }
+    .hero-card::before {
+      content: '';
+      position: absolute;
+      bottom: -45%;
+      left: -15%;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(147, 197, 253, 0.16) 0%, transparent 70%);
+      pointer-events: none;
     }
     .hero-card::after {
       content: '';
       position: absolute;
-      top: -40%;
-      right: -20%;
-      width: 240px;
-      height: 240px;
+      top: -45%;
+      right: -18%;
+      width: 260px;
+      height: 260px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, transparent 70%);
       pointer-events: none;
     }
 
-    /* 玻璃質感統計子區塊 */
-    .glass-sub-pill {
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 16px;
-    }
-
-    /* 現代化圓角卡片與清單 */
+    /* 現代化細膩陰影圓角卡片 */
     .modern-card {
-      border-radius: 22px !important;
+      border-radius: 24px !important;
+      transition: box-shadow 0.22s ease, transform 0.22s ease;
     }
     .v-theme--light .modern-card {
       background-color: #ffffff !important;
-      border: 1px solid rgba(15, 23, 42, 0.07) !important;
-      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.04) !important;
+      border: 1px solid rgba(15, 23, 42, 0.05) !important;
+      box-shadow:
+        0 10px 28px -6px rgba(15, 23, 42, 0.06),
+        0 2px 8px -2px rgba(15, 23, 42, 0.03) !important;
     }
     .v-theme--dark .modern-card {
-      background-color: #16181f !important;
+      background-color: #161922 !important;
       border: 1px solid rgba(255, 255, 255, 0.07) !important;
+      box-shadow:
+        0 12px 32px -6px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+    }
+
+    /* 柔和光暈提交按鈕 */
+    .glow-btn-error {
+      box-shadow: 0 8px 20px -4px rgba(220, 38, 38, 0.38) !important;
+    }
+    .glow-btn-success {
+      box-shadow: 0 8px 20px -4px rgba(22, 163, 74, 0.38) !important;
     }
 
     /* 表格樣式 */
@@ -139,18 +164,18 @@
       max-width: 440px;
       border-radius: 999px;
       padding: 6px;
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
     }
     .v-theme--light .mobile-bottom-dock {
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.9);
       border: 1px solid rgba(15, 23, 42, 0.08);
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 14px 36px -4px rgba(15, 23, 42, 0.16);
     }
     .v-theme--dark .mobile-bottom-dock {
-      background: rgba(28, 31, 40, 0.88);
+      background: rgba(26, 30, 40, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 14px 36px -4px rgba(0, 0, 0, 0.65);
     }
 
     .sheet-handle {
@@ -171,7 +196,6 @@
       white-space: nowrap;
     }
 
-    /* 密碼錯誤震動動畫 */
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       20%, 60% { transform: translateX(-6px); }
@@ -184,12 +208,12 @@
 </head>
 <body>
   <div id="app">
-    <v-app :theme="resolvedTheme" :style="{ backgroundColor: resolvedTheme === 'dark' ? '#0d0f14' : '#f4f6fa' }">
+    <v-app :theme="resolvedTheme" :style="{ backgroundColor: resolvedTheme === 'dark' ? '#0c0e14' : '#f1f5f9' }">
 
       <!-- 阻塞式全螢幕載入遮罩 -->
       <div v-if="blockingLoading" id="blockingOverlay" :class="resolvedTheme === 'dark' ? 'overlay-dark' : 'overlay-light'">
-        <v-card width="340" rounded="xl" elevation="10" class="pa-6 text-center modern-card">
-          <v-avatar color="primary" size="58" rounded="xl" class="mb-4 elevation-3">
+        <v-card width="340" rounded="xl" elevation="0" class="pa-6 text-center modern-card">
+          <v-avatar color="primary" size="58" rounded="xl" class="mb-4 elevation-4">
             <v-icon size="30">mdi-wallet-bifold</v-icon>
           </v-avatar>
           <div class="text-subtitle-1 font-weight-bold mb-1">{{ appTitle }}</div>
@@ -203,11 +227,11 @@
       </div>
 
       <!-- 毛玻璃頂部導覽列 -->
-      <v-app-bar flat class="glass-app-bar" height="62">
+      <v-app-bar flat class="glass-app-bar" height="64">
         <v-container class="d-flex align-center justify-space-between py-0 px-4" style="max-width: 780px;">
           <div class="d-flex align-center ga-2.5 text-truncate">
-            <v-avatar color="primary" variant="tonal" size="36" rounded="lg">
-              <v-icon size="20">mdi-wallet-bifold</v-icon>
+            <v-avatar color="primary" variant="tonal" size="38" rounded="lg">
+              <v-icon size="21">mdi-wallet-bifold</v-icon>
             </v-avatar>
             <div class="text-truncate">
               <div class="font-weight-bold text-subtitle-1 text-sm-h6 text-truncate" style="line-height: 1.2;">
@@ -223,7 +247,7 @@
           </div>
 
           <div class="d-flex align-center ga-1.5">
-            <!-- 批次儲存變更鈕（僅登入且有未儲存變更時出現） -->
+            <!-- 批次儲存變更鈕 -->
             <v-btn
               v-if="isLoggedIn && pendingCount > 0"
               color="success"
@@ -265,7 +289,7 @@
                 </v-btn>
               </template>
 
-              <v-card min-width="230" rounded="xl" class="pa-2 mt-1 modern-card" elevation="8">
+              <v-card min-width="230" rounded="xl" class="pa-2 mt-1 modern-card" elevation="0">
                 <div class="px-3 py-2">
                   <div class="text-caption text-medium-emphasis">目前操作帳本</div>
                   <div class="text-subtitle-2 font-weight-bold text-truncate">{{ currentSheetName }}</div>
@@ -310,7 +334,7 @@
 
       <!-- 主內容區域 -->
       <v-main class="pb-16">
-        <v-container style="max-width: 780px;" class="px-4 pt-4 pb-12">
+        <v-container style="max-width: 780px;" class="px-4 pt-5 pb-12">
 
           <!-- 系統公告區 -->
           <div v-if="visibleAnnouncements.length > 0" class="d-flex flex-column ga-2 mb-4">
@@ -327,10 +351,10 @@
             </v-alert>
           </div>
 
-          <!-- Hero 待還總額主卡片 -->
-          <v-card class="hero-card pa-5 pa-sm-6 mb-5" elevation="0">
-            <div class="d-flex align-center justify-space-between mb-1">
-              <span class="text-body-2 opacity-85 font-weight-medium d-flex align-center ga-1.5">
+          <!-- Hero 待還總額主卡片（精簡純粹版，累計借款/已還移至統計視窗） -->
+          <v-card class="hero-card pa-6 pa-sm-7 mb-5" elevation="0">
+            <div class="d-flex align-center justify-space-between mb-2">
+              <span class="text-body-2 opacity-90 font-weight-medium d-flex align-center ga-1.5">
                 <v-icon size="18">mdi-cash-clock</v-icon>
                 目前待還總金額
               </span>
@@ -341,7 +365,7 @@
                   size="small"
                   rounded="pill"
                   variant="flat"
-                  style="background: rgba(255,255,255,0.18); color: #fff;"
+                  style="background: rgba(255,255,255,0.18); color: #fff; backdrop-filter: blur(6px);"
                   prepend-icon="mdi-chart-areaspline"
                   @click="openStatisticsModal"
                 >
@@ -351,7 +375,7 @@
                   size="small"
                   rounded="pill"
                   variant="flat"
-                  style="background: rgba(255,255,255,0.18); color: #fff;"
+                  style="background: rgba(255,255,255,0.18); color: #fff; backdrop-filter: blur(6px);"
                   prepend-icon="mdi-qrcode-scan"
                   @click="openDebtCardModal"
                 >
@@ -361,40 +385,26 @@
             </div>
 
             <!-- 金額大數字 -->
-            <div class="text-h3 text-sm-h2 font-weight-black tracking-tight tabular-nums my-2">
+            <div class="text-h3 text-sm-h2 font-weight-black tracking-tight tabular-nums mt-1">
               NT$ {{ totalOwed.toLocaleString() }}
             </div>
-
-            <!-- 累計借出 / 累計已還 子摘要 -->
-            <v-row dense class="mt-3">
-              <v-col cols="6">
-                <div class="glass-sub-pill px-3.5 py-2.5">
-                  <div class="text-caption opacity-75">累計借款</div>
-                  <div class="text-subtitle-2 text-sm-subtitle-1 font-weight-bold tabular-nums">
-                    NT$ {{ statsSummary.lend.toLocaleString() }}
-                  </div>
-                </div>
-              </v-col>
-              <v-col cols="6">
-                <div class="glass-sub-pill px-3.5 py-2.5">
-                  <div class="text-caption opacity-75">累計已還</div>
-                  <div class="text-subtitle-2 text-sm-subtitle-1 font-weight-bold tabular-nums">
-                    NT$ {{ statsSummary.repay.toLocaleString() }}
-                  </div>
-                </div>
-              </v-col>
-            </v-row>
           </v-card>
 
           <!-- 桌面版快速新增區塊（僅登入後解鎖顯示） -->
           <v-expand-transition>
-            <v-card v-if="isLoggedIn" class="modern-card pa-5 mb-5 d-none d-sm-block" elevation="0">
-              <div class="d-flex align-center justify-space-between mb-3">
+            <v-card v-if="isLoggedIn" class="modern-card pa-5 pa-sm-6 mb-5 d-none d-sm-block" elevation="0">
+              <div class="d-flex align-center justify-space-between mb-4">
                 <div class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold">
                   <v-icon color="primary">mdi-plus-circle</v-icon>
                   <span>快速記帳</span>
                 </div>
-                <v-btn-toggle v-model="newForm.type" mandatory density="compact" rounded="pill" :color="newForm.type === '借錢' ? 'error' : 'success'">
+                <v-btn-toggle
+                  v-model="newForm.type"
+                  mandatory
+                  density="compact"
+                  rounded="pill"
+                  :color="newForm.type === '借錢' ? 'error' : 'success'"
+                >
                   <v-btn value="借錢" size="small" prepend-icon="mdi-arrow-top-right">借錢</v-btn>
                   <v-btn value="還錢" size="small" prepend-icon="mdi-arrow-bottom-left">還錢</v-btn>
                 </v-btn-toggle>
@@ -403,16 +413,53 @@
               <v-form @submit.prevent="submitNewRecord">
                 <v-row dense>
                   <v-col cols="4">
-                    <v-text-field v-model="newForm.date" label="日期" type="date" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
+                    <v-text-field
+                      v-model="newForm.date"
+                      label="日期"
+                      type="date"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                      hide-details
+                      required
+                    ></v-text-field>
                   </v-col>
                   <v-col cols="4">
-                    <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" min="1" placeholder="0" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
+                    <v-text-field
+                      v-model.number="newForm.amount"
+                      label="金額 (NT$)"
+                      type="number"
+                      min="1"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                      hide-details
+                      required
+                    ></v-text-field>
                   </v-col>
                   <v-col cols="4">
-                    <v-combobox v-model="newForm.note" :items="presetNotes" label="備註" placeholder="選填" variant="outlined" density="comfortable" rounded="lg" hide-details clearable></v-combobox>
+                    <v-combobox
+                      v-model="newForm.note"
+                      :items="presetNotes"
+                      label="備註"
+                      variant="outlined"
+                      density="comfortable"
+                      rounded="lg"
+                      hide-details
+                      clearable
+                    ></v-combobox>
                   </v-col>
-                  <v-col cols="12" class="mt-3">
-                    <v-btn type="submit" :color="newForm.type === '借錢' ? 'error' : 'success'" block size="large" rounded="lg" :loading="submitting">
+                  <v-col cols="12" class="mt-4">
+                    <v-btn
+                      type="submit"
+                      :color="newForm.type === '借錢' ? 'error' : 'success'"
+                      :class="newForm.type === '借錢' ? 'glow-btn-error' : 'glow-btn-success'"
+                      block
+                      size="large"
+                      rounded="lg"
+                      class="font-weight-bold"
+                      :loading="submitting"
+                    >
                       新增一筆「{{ newForm.type }}」紀錄
                     </v-btn>
                   </v-col>
@@ -467,7 +514,7 @@
               v-for="(group, idx) in groupedMonths"
               :key="group.monthKey"
               :value="idx"
-              class="modern-card mb-3 overflow-hidden"
+              class="modern-card mb-3.5 overflow-hidden"
               elevation="0"
             >
               <v-expansion-panel-title class="py-3.5 px-4">
@@ -651,7 +698,6 @@
           統計
         </v-btn>
 
-        <!-- 已登入才顯示「記一筆」；未登入顯示「登入記帳」快捷入口 -->
         <v-btn
           v-if="isLoggedIn"
           color="primary"
@@ -708,14 +754,13 @@
                 <v-text-field v-model="newForm.date" label="日期" type="date" variant="outlined" rounded="xl" density="comfortable" required></v-text-field>
               </v-col>
               <v-col cols="6">
-                <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" inputmode="numeric" min="1" placeholder="輸入金額" variant="outlined" rounded="xl" density="comfortable" required></v-text-field>
+                <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" inputmode="numeric" min="1" variant="outlined" rounded="xl" density="comfortable" required></v-text-field>
               </v-col>
             </v-row>
 
             <v-text-field
               v-model="newForm.note"
               label="備註說明"
-              placeholder="輸入項目或點選下方常用標籤"
               variant="outlined"
               rounded="xl"
               density="comfortable"
@@ -740,6 +785,7 @@
             <v-btn
               type="submit"
               :color="newForm.type === '借錢' ? 'error' : 'success'"
+              :class="newForm.type === '借錢' ? 'glow-btn-error' : 'glow-btn-success'"
               block
               size="x-large"
               rounded="xl"
@@ -771,7 +817,6 @@
             </div>
           </div>
 
-          <!-- 錯誤或冷卻提示訊息 -->
           <v-alert
             v-if="loginErrorMsg"
             type="error"
@@ -787,7 +832,6 @@
             <v-text-field
               v-model="pwdInput"
               label="管理員密碼"
-              placeholder="請輸入密碼"
               :type="showPassword ? 'text' : 'password'"
               prepend-inner-icon="mdi-key-variant"
               :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
@@ -876,7 +920,7 @@
         </v-card>
       </v-dialog>
 
-      <!-- 對話框 3：強化版統計圖表 -->
+      <!-- 對話框 3：強化版統計圖表（保留完整累計借款、累計已還、清償進度、平均金額） -->
       <v-dialog v-model="statsDialog" max-width="760" scrollable>
         <v-card rounded="xl" class="pa-4 modern-card">
           <v-card-title class="d-flex align-center justify-space-between font-weight-bold pb-2">
@@ -1038,9 +1082,7 @@
         const tableSortKey = ref('date');
         const tableSortOrder = ref('desc');
 
-        // ==========================================
         // 完整登入驗證與狀態管理系統
-        // ==========================================
         const storageKey = `admin_pwd_${currentSheetName}`;
         const savedPwd = localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey) || '';
         const adminPassword = ref(savedPwd);
@@ -1110,7 +1152,6 @@
               throw new Error(data.message || `密碼錯誤（剩餘 ${5 - failedAttempts.value} 次機會）`);
             }
 
-            // 登入成功，依照使用者勾選儲存憑證
             failedAttempts.value = 0;
             adminPassword.value = pwdInput.value;
             localStorage.removeItem(storageKey);
@@ -1148,13 +1189,13 @@
           notify('已還原所有未儲存的修改', 'info');
         }
 
-        // 新增表單與手機底部抽屜
+        // 新增表單與手機底部抽屜（note 預設為 null 讓浮動標籤置中如第二張圖）
         const mobileAddSheet = ref(false);
         function getTodayStr() {
           const d = new Date();
           return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         }
-        const newForm = reactive({ date: getTodayStr(), type: '借錢', amount: null, note: '' });
+        const newForm = reactive({ date: getTodayStr(), type: '借錢', amount: null, note: null });
         const submitting = ref(false);
 
         // 公告管理
@@ -1183,7 +1224,7 @@
           return t === 'danger' ? 'error' : (['info', 'warning', 'success'].includes(t) ? t : 'info');
         }
 
-        // 統計指標計算
+        // 統計指標計算（供統計圖表視窗使用）
         const statsSummary = computed(() => {
           let lend = 0, repay = 0;
           historyData.value.forEach(i => i.type === '還錢' ? repay += Number(i.amount) : lend += Number(i.amount));
@@ -1271,7 +1312,6 @@
             announcements.value = data.announcements || [];
             presetNotes.value = data.presetNotes || [];
 
-            // 若有儲存的密碼，啟動時靜默驗證有效性
             if (isInit && adminPassword.value) {
               loaderStatus.value = '驗證管理員憑證...';
               const authRes = await verifyPasswordWithServer(adminPassword.value);
@@ -1315,7 +1355,7 @@
             if (data.status !== 'success') throw new Error(data.message);
 
             newForm.amount = null;
-            newForm.note = '';
+            newForm.note = null;
             mobileAddSheet.value = false;
             notify('已新增紀錄！', 'success');
             await loadData(false);
@@ -1406,9 +1446,7 @@
           }
         }
 
-        // ==========================================
         // 統計圖表渲染
-        // ==========================================
         function getGroupKey(dateStr, mode) {
           if (!dateStr || dateStr.length < 10) return '其他';
           if (mode === 'day') return dateStr;
@@ -1493,7 +1531,7 @@
                   data: sortedCats.map(c => c[1]),
                   backgroundColor: sortedCats.map((_, idx) => palette[idx % palette.length] + 'CC'),
                   borderWidth: 1,
-                  borderColor: isDark ? '#16181f' : '#ffffff'
+                  borderColor: isDark ? '#161922' : '#ffffff'
                 }]
               },
               options: {
