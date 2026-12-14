@@ -170,6 +170,16 @@
     .whitespace-nowrap {
       white-space: nowrap;
     }
+
+    /* 密碼錯誤震動動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake-anim {
+      animation: shake 0.35s ease-in-out;
+    }
   </style>
 </head>
 <body>
@@ -199,48 +209,101 @@
             <v-avatar color="primary" variant="tonal" size="36" rounded="lg">
               <v-icon size="20">mdi-wallet-bifold</v-icon>
             </v-avatar>
-            <span class="font-weight-bold text-subtitle-1 text-sm-h6 text-truncate">{{ appTitle }}</span>
+            <div class="text-truncate">
+              <div class="font-weight-bold text-subtitle-1 text-sm-h6 text-truncate" style="line-height: 1.2;">
+                {{ appTitle }}
+              </div>
+              <div class="text-caption text-medium-emphasis d-flex align-center ga-1" style="font-size: 11px;">
+                <v-icon size="12" :color="isLoggedIn ? 'success' : 'grey'">
+                  {{ isLoggedIn ? 'mdi-lock-open-check' : 'mdi-eye-outline' }}
+                </v-icon>
+                <span>{{ isLoggedIn ? '已登入編輯模式' : '唯讀檢視模式' }}</span>
+              </div>
+            </div>
           </div>
 
           <div class="d-flex align-center ga-1.5">
-            <!-- 公告管理鈕 -->
+            <!-- 批次儲存變更鈕（僅登入且有未儲存變更時出現） -->
             <v-btn
-              v-if="isLoggedIn && canEditUI"
-              icon
-              size="small"
-              variant="tonal"
-              color="amber-darken-2"
-              title="公告管理"
-              @click="openAnnouncementDialog"
-            >
-              <v-icon size="19">mdi-bullhorn-outline</v-icon>
-            </v-btn>
-
-            <!-- 批次儲存變更鈕 -->
-            <v-btn
-              v-if="isLoggedIn && canEditUI && pendingCount > 0"
+              v-if="isLoggedIn && pendingCount > 0"
               color="success"
               variant="elevated"
               size="small"
               rounded="pill"
-              prepend-icon="mdi-check"
+              prepend-icon="mdi-content-save-check"
               @click="batchSyncChanges"
             >
               儲存 ({{ pendingCount }})
             </v-btn>
 
-            <!-- 管理員登入/登出 (?edit=1) -->
+            <!-- 未登入：顯示登入按鈕 -->
             <v-btn
-              v-if="canEditUI"
-              :color="isLoggedIn ? 'error' : 'primary'"
-              :variant="isLoggedIn ? 'tonal' : 'flat'"
+              v-if="!isLoggedIn"
+              color="primary"
+              variant="tonal"
               size="small"
               rounded="pill"
-              :prepend-icon="isLoggedIn ? 'mdi-logout' : 'mdi-shield-key-outline'"
-              @click="handleAuthAction"
+              prepend-icon="mdi-shield-key-outline"
+              @click="openLoginDialog"
             >
-              <span>{{ isLoggedIn ? '登出' : '管理' }}</span>
+              管理員登入
             </v-btn>
+
+            <!-- 已登入：顯示管理員專屬下拉選單 -->
+            <v-menu v-else location="bottom end" transition="scale-transition">
+              <template #activator="{ props }">
+                <v-btn
+                  v-bind="props"
+                  color="success"
+                  variant="tonal"
+                  size="small"
+                  rounded="pill"
+                  prepend-icon="mdi-shield-check"
+                  append-icon="mdi-chevron-down"
+                >
+                  管理中
+                </v-btn>
+              </template>
+
+              <v-card min-width="230" rounded="xl" class="pa-2 mt-1 modern-card" elevation="8">
+                <div class="px-3 py-2">
+                  <div class="text-caption text-medium-emphasis">目前操作帳本</div>
+                  <div class="text-subtitle-2 font-weight-bold text-truncate">{{ currentSheetName }}</div>
+                  <div class="text-caption text-success d-flex align-center ga-1 mt-0.5">
+                    <v-icon size="13">mdi-check-circle</v-icon>
+                    <span>{{ rememberLogin ? '已記住此裝置登入' : '單次工作階段登入' }}</span>
+                  </div>
+                </div>
+
+                <v-divider class="my-1"></v-divider>
+
+                <v-list density="compact" nav class="pa-0">
+                  <v-list-item
+                    prepend-icon="mdi-bullhorn-outline"
+                    title="公告管理"
+                    rounded="lg"
+                    @click="openAnnouncementDialog"
+                  ></v-list-item>
+
+                  <v-list-item
+                    v-if="pendingCount > 0"
+                    prepend-icon="mdi-undo-variant"
+                    :title="`放棄未儲存變更 (${pendingCount})`"
+                    base-color="warning"
+                    rounded="lg"
+                    @click="discardPendingChanges"
+                  ></v-list-item>
+
+                  <v-list-item
+                    prepend-icon="mdi-logout"
+                    title="安全登出"
+                    base-color="error"
+                    rounded="lg"
+                    @click="logoutAdmin"
+                  ></v-list-item>
+                </v-list>
+              </v-card>
+            </v-menu>
           </div>
         </v-container>
       </v-app-bar>
@@ -323,38 +386,40 @@
             </v-row>
           </v-card>
 
-          <!-- 桌面版快速新增區塊 (?edit=1 顯示) -->
-          <v-card v-if="canEditUI" class="modern-card pa-5 mb-5 d-none d-sm-block" elevation="0">
-            <div class="d-flex align-center justify-space-between mb-3">
-              <div class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold">
-                <v-icon color="primary">mdi-plus-circle</v-icon>
-                <span>快速記帳</span>
+          <!-- 桌面版快速新增區塊（僅登入後解鎖顯示） -->
+          <v-expand-transition>
+            <v-card v-if="isLoggedIn" class="modern-card pa-5 mb-5 d-none d-sm-block" elevation="0">
+              <div class="d-flex align-center justify-space-between mb-3">
+                <div class="d-flex align-center ga-2 text-subtitle-1 font-weight-bold">
+                  <v-icon color="primary">mdi-plus-circle</v-icon>
+                  <span>快速記帳</span>
+                </div>
+                <v-btn-toggle v-model="newForm.type" mandatory density="compact" rounded="pill" :color="newForm.type === '借錢' ? 'error' : 'success'">
+                  <v-btn value="借錢" size="small" prepend-icon="mdi-arrow-top-right">借錢</v-btn>
+                  <v-btn value="還錢" size="small" prepend-icon="mdi-arrow-bottom-left">還錢</v-btn>
+                </v-btn-toggle>
               </div>
-              <v-btn-toggle v-model="newForm.type" mandatory density="compact" rounded="pill" :color="newForm.type === '借錢' ? 'error' : 'success'">
-                <v-btn value="借錢" size="small" prepend-icon="mdi-arrow-top-right">借錢</v-btn>
-                <v-btn value="還錢" size="small" prepend-icon="mdi-arrow-bottom-left">還錢</v-btn>
-              </v-btn-toggle>
-            </div>
 
-            <v-form @submit.prevent="submitNewRecord">
-              <v-row dense>
-                <v-col cols="4">
-                  <v-text-field v-model="newForm.date" label="日期" type="date" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
-                </v-col>
-                <v-col cols="4">
-                  <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" min="1" placeholder="0" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
-                </v-col>
-                <v-col cols="4">
-                  <v-combobox v-model="newForm.note" :items="presetNotes" label="備註" placeholder="選填" variant="outlined" density="comfortable" rounded="lg" hide-details clearable></v-combobox>
-                </v-col>
-                <v-col cols="12" class="mt-3">
-                  <v-btn type="submit" :color="newForm.type === '借錢' ? 'error' : 'success'" block size="large" rounded="lg" :loading="submitting">
-                    新增一筆「{{ newForm.type }}」紀錄
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-form>
-          </v-card>
+              <v-form @submit.prevent="submitNewRecord">
+                <v-row dense>
+                  <v-col cols="4">
+                    <v-text-field v-model="newForm.date" label="日期" type="date" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
+                  </v-col>
+                  <v-col cols="4">
+                    <v-text-field v-model.number="newForm.amount" label="金額 (NT$)" type="number" min="1" placeholder="0" variant="outlined" density="comfortable" rounded="lg" hide-details required></v-text-field>
+                  </v-col>
+                  <v-col cols="4">
+                    <v-combobox v-model="newForm.note" :items="presetNotes" label="備註" placeholder="選填" variant="outlined" density="comfortable" rounded="lg" hide-details clearable></v-combobox>
+                  </v-col>
+                  <v-col cols="12" class="mt-3">
+                    <v-btn type="submit" :color="newForm.type === '借錢' ? 'error' : 'success'" block size="large" rounded="lg" :loading="submitting">
+                      新增一筆「{{ newForm.type }}」紀錄
+                    </v-btn>
+                  </v-col>
+                </v-row>
+              </v-form>
+            </v-card>
+          </v-expand-transition>
 
           <!-- 歷史明細標題與控制列 -->
           <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-3 px-1">
@@ -465,7 +530,8 @@
                           {{ row.type === '還錢' ? '-' : '+' }}NT$ {{ Number(row.amount).toLocaleString() }}
                         </span>
 
-                        <template v-if="isLoggedIn && canEditUI">
+                        <!-- 僅登入後顯示編輯/刪除鈕 -->
+                        <template v-if="isLoggedIn">
                           <v-btn
                             icon
                             size="x-small"
@@ -490,7 +556,7 @@
                     </div>
 
                     <v-expand-transition>
-                      <div v-if="isLoggedIn && canEditUI && expandedEditId === row.uuid && !isRowDeleted(row.uuid)" class="mt-3 pt-3" style="border-top: 1px dashed rgba(148,163,184,0.25);">
+                      <div v-if="isLoggedIn && expandedEditId === row.uuid && !isRowDeleted(row.uuid)" class="mt-3 pt-3" style="border-top: 1px dashed rgba(148,163,184,0.25);">
                         <v-row dense>
                           <v-col cols="6">
                             <v-text-field v-model="row.date" type="date" label="日期" density="compact" variant="outlined" hide-details @update:model-value="markEdited(row)"></v-text-field>
@@ -510,7 +576,7 @@
                   </div>
                 </div>
 
-                <!-- 模式 B：精簡表格檢視 (使用乾淨原生 table 避免 VTable slot 變數遮蔽) -->
+                <!-- 模式 B：精簡表格檢視 -->
                 <div v-else class="overflow-x-auto">
                   <table class="clean-table">
                     <thead>
@@ -519,12 +585,12 @@
                         <th class="cursor-pointer whitespace-nowrap" @click="toggleTableSort('type')">類型 {{ sortIndicator('type') }}</th>
                         <th class="cursor-pointer whitespace-nowrap" @click="toggleTableSort('amount')">金額 {{ sortIndicator('amount') }}</th>
                         <th class="cursor-pointer whitespace-nowrap" @click="toggleTableSort('note')">備註 {{ sortIndicator('note') }}</th>
-                        <th v-if="isLoggedIn && canEditUI" class="text-center whitespace-nowrap">操作</th>
+                        <th v-if="isLoggedIn" class="text-center whitespace-nowrap">操作</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr v-for="row in group.items" :key="row.uuid" :class="getRowClass(row.uuid)">
-                        <template v-if="isLoggedIn && canEditUI">
+                        <template v-if="isLoggedIn">
                           <td style="min-width: 140px;"><v-text-field v-model="row.date" type="date" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-text-field></td>
                           <td style="min-width: 105px;"><v-select v-model="row.type" :items="['借錢', '還錢']" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-select></td>
                           <td style="min-width: 115px;"><v-text-field v-model.number="row.amount" type="number" density="compact" variant="outlined" hide-details :disabled="isRowDeleted(row.uuid)" @update:model-value="markEdited(row)"></v-text-field></td>
@@ -585,8 +651,9 @@
           統計
         </v-btn>
 
+        <!-- 已登入才顯示「記一筆」；未登入顯示「登入記帳」快捷入口 -->
         <v-btn
-          v-if="canEditUI"
+          v-if="isLoggedIn"
           color="primary"
           variant="elevated"
           rounded="pill"
@@ -596,6 +663,18 @@
           @click="mobileAddSheet = true"
         >
           記一筆
+        </v-btn>
+        <v-btn
+          v-else
+          color="primary"
+          variant="tonal"
+          rounded="pill"
+          size="small"
+          prepend-icon="mdi-lock-open-outline"
+          class="px-4 font-weight-bold"
+          @click="openLoginDialog"
+        >
+          登入記帳
         </v-btn>
 
         <v-btn variant="text" rounded="pill" size="small" prepend-icon="mdi-share-variant" @click="openDebtCardModal">
@@ -673,18 +752,86 @@
         </v-card>
       </v-bottom-sheet>
 
-      <!-- 對話框 1：管理員驗證 -->
-      <v-dialog v-model="authDialog" max-width="360">
-        <v-card rounded="xl" class="pa-4 modern-card">
-          <v-card-title class="font-weight-bold">管理員驗證</v-card-title>
-          <v-card-text>
-            <v-text-field v-model="pwdInput" label="輸入管理員密碼" type="password" variant="outlined" rounded="lg" autofocus @keyup.enter="confirmLogin"></v-text-field>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn variant="text" @click="authDialog = false">取消</v-btn>
-            <v-btn color="primary" variant="flat" rounded="pill" :loading="verifyingPwd" @click="confirmLogin">登入</v-btn>
-          </v-card-actions>
+      <!-- 對話框 1：完整管理員登入系統 -->
+      <v-dialog v-model="authDialog" max-width="400">
+        <v-card rounded="xl" class="pa-5 modern-card" :class="{ 'shake-anim': loginShake }">
+          <div class="d-flex justify-end">
+            <v-btn icon size="x-small" variant="text" @click="authDialog = false">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </div>
+
+          <div class="text-center mb-4">
+            <v-avatar color="primary" variant="tonal" size="56" rounded="xl" class="mb-3">
+              <v-icon size="28">mdi-shield-lock-outline</v-icon>
+            </v-avatar>
+            <div class="text-h6 font-weight-bold">管理員身分驗證</div>
+            <div class="text-caption text-medium-emphasis mt-1">
+              登入帳本「<strong>{{ currentSheetName }}</strong>」以解鎖記帳、修改與公告權限
+            </div>
+          </div>
+
+          <!-- 錯誤或冷卻提示訊息 -->
+          <v-alert
+            v-if="loginErrorMsg"
+            type="error"
+            variant="tonal"
+            density="compact"
+            rounded="lg"
+            class="mb-3 text-caption"
+          >
+            {{ loginErrorMsg }}
+          </v-alert>
+
+          <v-form @submit.prevent="confirmLogin">
+            <v-text-field
+              v-model="pwdInput"
+              label="管理員密碼"
+              placeholder="請輸入密碼"
+              :type="showPassword ? 'text' : 'password'"
+              prepend-inner-icon="mdi-key-variant"
+              :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+              variant="outlined"
+              rounded="xl"
+              density="comfortable"
+              :disabled="lockoutSeconds > 0 || verifyingPwd"
+              autofocus
+              hide-details
+              class="mb-2"
+              @click:append-inner="showPassword = !showPassword"
+            ></v-text-field>
+
+            <div class="d-flex align-center justify-space-between mb-4 px-1">
+              <v-checkbox
+                v-model="rememberLogin"
+                label="在此裝置保持登入"
+                color="primary"
+                density="compact"
+                hide-details
+              ></v-checkbox>
+              <span class="text-caption text-medium-emphasis">
+                {{ rememberLogin ? '持久儲存' : '關閉分頁登出' }}
+              </span>
+            </div>
+
+            <v-btn
+              type="submit"
+              color="primary"
+              block
+              size="large"
+              rounded="pill"
+              :loading="verifyingPwd"
+              :disabled="lockoutSeconds > 0 || !pwdInput"
+              class="font-weight-bold"
+            >
+              <template v-if="lockoutSeconds > 0">
+                請稍候 {{ lockoutSeconds }} 秒再試
+              </template>
+              <template v-else>
+                立即登入
+              </template>
+            </v-btn>
+          </v-form>
         </v-card>
       </v-dialog>
 
@@ -859,7 +1006,6 @@
       setup() {
         const urlParams = new URLSearchParams(window.location.search);
         const currentSheetName = urlParams.get('load') || urlParams.get('sheet') || "default";
-        const canEditUI = urlParams.get('edit') === '1';
 
         // 主題系統
         const themePref = ref(localStorage.getItem('user-theme') || 'auto');
@@ -892,14 +1038,115 @@
         const tableSortKey = ref('date');
         const tableSortOrder = ref('desc');
 
-        // 管理員驗證與行內編輯
-        const adminPassword = ref(localStorage.getItem('admin_pwd') || '');
+        // ==========================================
+        // 完整登入驗證與狀態管理系統
+        // ==========================================
+        const storageKey = `admin_pwd_${currentSheetName}`;
+        const savedPwd = localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey) || '';
+        const adminPassword = ref(savedPwd);
         const isLoggedIn = computed(() => !!adminPassword.value);
+        const rememberLogin = ref(!!localStorage.getItem(storageKey) || true);
+
         const authDialog = ref(false);
         const pwdInput = ref('');
+        const showPassword = ref(false);
         const verifyingPwd = ref(false);
+        const loginErrorMsg = ref('');
+        const loginShake = ref(false);
+        const failedAttempts = ref(0);
+        const lockoutSeconds = ref(0);
+        let lockoutTimer = null;
+
         const pendingChanges = reactive(new Map());
         const pendingCount = computed(() => pendingChanges.size);
+
+        function openLoginDialog() {
+          pwdInput.value = '';
+          showPassword.value = false;
+          loginErrorMsg.value = '';
+          authDialog.value = true;
+        }
+
+        function triggerLoginShake() {
+          loginShake.value = false;
+          setTimeout(() => { loginShake.value = true; }, 10);
+        }
+
+        function startLockout(seconds) {
+          lockoutSeconds.value = seconds;
+          if (lockoutTimer) clearInterval(lockoutTimer);
+          lockoutTimer = setInterval(() => {
+            lockoutSeconds.value--;
+            if (lockoutSeconds.value <= 0) {
+              clearInterval(lockoutTimer);
+              loginErrorMsg.value = '';
+            }
+          }, 1000);
+        }
+
+        async function verifyPasswordWithServer(pwd) {
+          const res = await fetch('/api/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sheet: currentSheetName, password: pwd })
+          });
+          return await res.json();
+        }
+
+        async function confirmLogin() {
+          if (!pwdInput.value || lockoutSeconds.value > 0) return;
+          verifyingPwd.value = true;
+          loginErrorMsg.value = '';
+
+          try {
+            const data = await verifyPasswordWithServer(pwdInput.value);
+            if (data.status !== 'success') {
+              failedAttempts.value++;
+              triggerLoginShake();
+              if (failedAttempts.value >= 5) {
+                startLockout(30);
+                throw new Error('密碼錯誤次數過多，請於 30 秒後再試');
+              }
+              throw new Error(data.message || `密碼錯誤（剩餘 ${5 - failedAttempts.value} 次機會）`);
+            }
+
+            // 登入成功，依照使用者勾選儲存憑證
+            failedAttempts.value = 0;
+            adminPassword.value = pwdInput.value;
+            localStorage.removeItem(storageKey);
+            sessionStorage.removeItem(storageKey);
+
+            if (rememberLogin.value) {
+              localStorage.setItem(storageKey, pwdInput.value);
+            } else {
+              sessionStorage.setItem(storageKey, pwdInput.value);
+            }
+
+            authDialog.value = false;
+            notify('登入成功，已解鎖完整編輯權限', 'success');
+          } catch (err) {
+            loginErrorMsg.value = err.message;
+          } finally {
+            verifyingPwd.value = false;
+          }
+        }
+
+        function logoutAdmin(silent = false) {
+          adminPassword.value = '';
+          localStorage.removeItem(storageKey);
+          sessionStorage.removeItem(storageKey);
+          pendingChanges.clear();
+          expandedEditId.value = null;
+          mobileAddSheet.value = false;
+          if (!silent) notify('已安全登出管理模式', 'info');
+        }
+
+        async function discardPendingChanges() {
+          pendingChanges.clear();
+          expandedEditId.value = null;
+          await loadData(false);
+          notify('已還原所有未儲存的修改', 'info');
+        }
 
         // 新增表單與手機底部抽屜
         const mobileAddSheet = ref(false);
@@ -1007,14 +1254,14 @@
         async function loadData(isInit = false) {
           if (isInit) {
             blockingLoading.value = true;
-            loaderProgress.value = 40;
+            loaderProgress.value = 35;
           }
           try {
             const res = await fetch(`/api/data?sheet=${encodeURIComponent(currentSheetName)}&_t=${Date.now()}`, { cache: 'no-store' });
             const data = await res.json();
             if (data.status !== 'success') throw new Error(data.message || '讀取失敗');
 
-            loaderProgress.value = 85;
+            loaderProgress.value = 75;
             if (data.title) {
               appTitle.value = data.title;
               document.title = data.title;
@@ -1023,6 +1270,16 @@
             historyData.value = data.history || [];
             announcements.value = data.announcements || [];
             presetNotes.value = data.presetNotes || [];
+
+            // 若有儲存的密碼，啟動時靜默驗證有效性
+            if (isInit && adminPassword.value) {
+              loaderStatus.value = '驗證管理員憑證...';
+              const authRes = await verifyPasswordWithServer(adminPassword.value);
+              if (authRes.status !== 'success') {
+                logoutAdmin(true);
+                notify('登入憑證已過期或失效，請重新登入', 'warning');
+              }
+            }
 
             loaderProgress.value = 100;
             if (isInit) setTimeout(() => blockingLoading.value = false, 220);
@@ -1033,6 +1290,10 @@
         }
 
         async function submitNewRecord() {
+          if (!isLoggedIn.value) {
+            openLoginDialog();
+            return;
+          }
           if (!newForm.date || !newForm.amount || newForm.amount <= 0) return;
           submitting.value = true;
           try {
@@ -1042,6 +1303,7 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 sheet: currentSheetName,
+                password: adminPassword.value,
                 date: newForm.date,
                 type: newForm.type,
                 amount: Number(newForm.amount),
@@ -1061,42 +1323,6 @@
             notify(err.message, 'error');
           } finally {
             submitting.value = false;
-          }
-        }
-
-        function handleAuthAction() {
-          if (isLoggedIn.value) {
-            adminPassword.value = '';
-            localStorage.removeItem('admin_pwd');
-            pendingChanges.clear();
-            expandedEditId.value = null;
-            notify('已登出管理模式', 'info');
-          } else {
-            pwdInput.value = '';
-            authDialog.value = true;
-          }
-        }
-
-        async function confirmLogin() {
-          if (!pwdInput.value) return;
-          verifyingPwd.value = true;
-          try {
-            const res = await fetch('/api/verify', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ sheet: currentSheetName, password: pwdInput.value })
-            });
-            const data = await res.json();
-            if (data.status !== 'success') throw new Error(data.message || '密碼錯誤');
-
-            adminPassword.value = pwdInput.value;
-            localStorage.setItem('admin_pwd', pwdInput.value);
-            authDialog.value = false;
-            notify('已解鎖編輯權限', 'success');
-          } catch (err) {
-            notify(err.message, 'error');
-          } finally {
-            verifyingPwd.value = false;
           }
         }
 
@@ -1126,7 +1352,7 @@
         }
 
         async function batchSyncChanges() {
-          if (pendingChanges.size === 0) return;
+          if (!isLoggedIn.value || pendingChanges.size === 0) return;
           blockingLoading.value = true;
           loaderStatus.value = '同步修改至 D1...';
           loaderProgress.value = 55;
@@ -1155,11 +1381,13 @@
         }
 
         function openAnnouncementDialog() {
+          if (!isLoggedIn.value) return;
           localAnnouncements.value = JSON.parse(JSON.stringify(announcements.value));
           annDialog.value = true;
         }
 
         async function saveAnnouncements() {
+          if (!isLoggedIn.value) return;
           try {
             const filtered = localAnnouncements.value.filter(a => a.content && a.content.trim() !== '');
             const res = await fetch('/api/announcements', {
@@ -1179,7 +1407,7 @@
         }
 
         // ==========================================
-        // 統計圖表渲染（支援 4 大圖表與圖片匯出）
+        // 統計圖表渲染
         // ==========================================
         function getGroupKey(dateStr, mode) {
           if (!dateStr || dateStr.length < 10) return '其他';
@@ -1412,12 +1640,14 @@
         });
 
         return {
-          canEditUI, themePref, resolvedTheme, saveThemePref,
+          currentSheetName, themePref, resolvedTheme, saveThemePref,
           blockingLoading, loaderProgress, loaderStatus,
           appTitle, totalOwed, historyData, visibleAnnouncements, presetNotes,
           openPanels, viewStyle, monthSortOrder, groupedMonths, toggleTableSort, sortIndicator,
           expandedEditId, toggleInlineEditCard,
-          isLoggedIn, authDialog, pwdInput, verifyingPwd, handleAuthAction, confirmLogin,
+          isLoggedIn, authDialog, pwdInput, showPassword, rememberLogin,
+          verifyingPwd, loginErrorMsg, loginShake, lockoutSeconds,
+          openLoginDialog, confirmLogin, logoutAdmin, discardPendingChanges,
           pendingCount, markEdited, toggleDelete, isRowDeleted, getRowClass, batchSyncChanges,
           mobileAddSheet, newForm, submitting, submitNewRecord,
           annDialog, localAnnouncements, openAnnouncementDialog, saveAnnouncements,
